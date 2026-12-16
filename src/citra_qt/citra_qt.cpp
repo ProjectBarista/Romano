@@ -527,15 +527,10 @@ GMainWindow::GMainWindow(Core::System& system_)
 #endif
 
 #ifdef ENABLE_QT_UPDATE_CHECKER
+    connect(&update_watcher, &QFutureWatcher<UpdateChecker::Result>::finished, this,
+            &GMainWindow::OnUpdateCheckFinished);
     if (UISettings::values.check_for_update_on_start) {
-        const bool prereleases = ShouldCheckForPrereleaseUpdates();
-        update_future = QtConcurrent::run([prereleases]() -> QString {
-            const auto tag = UpdateChecker::GetLatestRelease(prereleases);
-            return tag ? QString::fromStdString(*tag) : QString{};
-        });
-        QObject::connect(&update_watcher, &QFutureWatcher<QString>::finished, this,
-                         &GMainWindow::OnEmulatorUpdateAvailable);
-        update_watcher.setFuture(update_future);
+        CheckForUpdates(false);
     }
 #endif
 
@@ -1389,6 +1384,11 @@ void GMainWindow::ConnectMenuEvents() {
     connect_menu(ui->action_FAQ, []() {
         QDesktopServices::openUrl(QUrl(QStringLiteral("https://github.com/ProjectBarista/Romano#readme")));
     });
+#ifdef ENABLE_QT_UPDATE_CHECKER
+    connect_menu(ui->action_Check_For_Updates, [this] { CheckForUpdates(true); });
+#else
+    ui->action_Check_For_Updates->setVisible(false);
+#endif
     connect_menu(ui->action_About, &GMainWindow::OnMenuAboutCitra, QAction::AboutRole);
 }
 
@@ -4658,23 +4658,41 @@ void GMainWindow::OnMoviePlaybackCompleted() {
 }
 
 #ifdef ENABLE_QT_UPDATE_CHECKER
-void GMainWindow::OnEmulatorUpdateAvailable() {
-    QString version_string = update_future.result();
-    if (version_string.isEmpty())
-        return;
+void GMainWindow::CheckForUpdates(bool manual) {
+    manual_update_check = manual;
+    ui->action_Check_For_Updates->setEnabled(false);
+    update_watcher.setFuture(
+        QtConcurrent::run(&UpdateChecker::GetLatestRelease, ShouldCheckForPrereleaseUpdates()));
+}
 
-    QMessageBox update_prompt(this);
-    update_prompt.setWindowTitle(tr("Update Available"));
-    update_prompt.setIcon(QMessageBox::Information);
-    update_prompt.addButton(QMessageBox::Yes);
-    update_prompt.addButton(QMessageBox::Ignore);
-    update_prompt.setText(tr("Update %1 for Romano is available.\nWould you like to download it?")
-                              .arg(version_string));
-    update_prompt.exec();
-    if (update_prompt.button(QMessageBox::Yes) == update_prompt.clickedButton()) {
+void GMainWindow::OnUpdateCheckFinished() {
+    ui->action_Check_For_Updates->setEnabled(true);
+    const auto result = update_watcher.result();
+    const auto title = tr("Romano Updates");
+    if (result.status != UpdateChecker::Status::Available) {
+        if (!manual_update_check) {
+            return;
+        }
+        if (result.status == UpdateChecker::Status::Error) {
+            QMessageBox::warning(this, title,
+                                 tr("Could not check GitHub for Romano releases. Try again later."));
+        } else if (result.status == UpdateChecker::Status::NoReleases) {
+            QMessageBox::information(this, title,
+                                     tr("No Romano releases have been published on this channel."));
+        } else {
+            QMessageBox::information(this, title,
+                                     tr("No newer Romano release is available on this channel."));
+        }
+        return;
+    }
+
+    const auto version = QString::fromStdString(result.tag);
+    if (QMessageBox::question(this, title,
+                              tr("Romano %1 is available. Open the release page on GitHub?")
+                                  .arg(version)) == QMessageBox::Yes) {
         QDesktopServices::openUrl(
             QUrl(QStringLiteral("https://github.com/ProjectBarista/Romano/releases/tag/") +
-                 version_string));
+                 version));
     }
 }
 #endif

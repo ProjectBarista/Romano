@@ -8,11 +8,7 @@
 #include "common/logging/log.h"
 #include "common/scm_rev.h"
 
-std::optional<std::string> UpdateChecker::GetLatestRelease(bool include_prereleases) {
-    if (!ParseVersion(Common::g_build_fullname)) {
-        return {}; // Untagged development build.
-    }
-
+UpdateChecker::Result UpdateChecker::GetLatestRelease(bool include_prereleases) {
     httplib::Client client{"https://api.github.com"};
     client.set_connection_timeout(15);
     client.set_read_timeout(15);
@@ -27,5 +23,6 @@ std::optional<std::string> UpdateChecker::GetLatestRelease(bool include_prerelea
         LOG_WARNING(Frontend, "Could not check for Romano updates");
         return {};
     }
-    return SelectRelease(result->body, Common::g_build_fullname, include_prereleases);
+    return SelectRelease(result->body, Common::g_build_fullname, include_prereleases,
+                         Common::g_build_date);
 }

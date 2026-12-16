@@ -14,10 +14,6 @@ else
     export EXTRA_CMAKE_FLAGS=(-DCITRA_USE_PRECOMPILED_HEADERS=OFF)
 fi
 
-if [ "$GITHUB_REF_TYPE" == "tag" ]; then
-    export EXTRA_CMAKE_FLAGS=("${EXTRA_CMAKE_FLAGS[@]}" -DENABLE_QT_UPDATE_CHECKER=ON)
-fi
-
 mkdir build && cd build
 cmake .. -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
@@ -25,6 +21,7 @@ cmake .. -G Ninja \
     -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
     -DENABLE_ROOM_STANDALONE=OFF \
     -DENABLE_DISCORD_RPC=OFF \
+    -DENABLE_QT_UPDATE_CHECKER=ON \
     -DENABLE_BARISTA=ON \
     "${EXTRA_CMAKE_FLAGS[@]}"
 ninja

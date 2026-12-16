@@ -20,7 +20,7 @@ Romano uses its own settings and data directories. If it finds an existing Azaha
 
 ## Builds
 
-[GitHub Actions](https://github.com/ProjectBarista/Romano/actions/workflows/build.yml) produces a Windows x64 archive, a Linux x86-64 AppImage and a source archive with pinned dependencies. It also checks Linux ARM64. CI targets Windows and Linux. Android and macOS builds are disabled. Tagged desktop builds check [Romano releases](https://github.com/ProjectBarista/Romano/releases) for updates.
+[GitHub Actions](https://github.com/ProjectBarista/Romano/actions/workflows/build.yml) produces a Windows x64 archive, a Linux x86-64 AppImage and a source archive with pinned dependencies. It also checks Linux ARM64. CI targets Windows and Linux. Android and macOS builds are disabled. Choose **Help → Check for Updates** to check [Romano releases](https://github.com/ProjectBarista/Romano/releases). You can adjust startup checks and the release channel in General settings. Tagged builds compare version numbers. Development builds check for releases published after the build date. A matching release opens on GitHub after you confirm. CI artifacts are separate from published releases.
 
 Clone recursively to get the pinned [libbarista](https://github.com/ProjectBarista/libbarista) SDK and other dependencies. The desktop build links the client statically. Barista runs separately.
 

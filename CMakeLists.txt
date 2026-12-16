@@ -127,7 +127,7 @@ option(USE_SYSTEM_TEAKRA "Use system teakra lib (instead of the bundled one)" OF
 # Set bundled qt as dependent options.
 option(ENABLE_QT "Enable the Qt frontend" ON)
 option(ENABLE_QT_TRANSLATION "Enable translations for the Qt frontend" ON)
-option(ENABLE_QT_UPDATE_CHECKER "Enable built-in update checker for the Qt frontend" OFF)
+cmake_dependent_option(ENABLE_QT_UPDATE_CHECKER "Enable built-in update checker for the Qt frontend" ON "ENABLE_QT" OFF)
 CMAKE_DEPENDENT_OPTION(ENABLE_SURFACE_VIEWER "Enable the surface viewer debugging tool of the Qt frontend" ON "ENABLE_QT" OFF)
 
 CMAKE_DEPENDENT_OPTION(ENABLE_TESTS "Enable generating tests executable" ON "NOT IOS" OFF)

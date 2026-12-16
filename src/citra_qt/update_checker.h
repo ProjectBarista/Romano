@@ -4,9 +4,15 @@
 
 #pragma once
 
-#include <optional>
 #include <string>
 
 namespace UpdateChecker {
-std::optional<std::string> GetLatestRelease(bool);
-}
+enum class Status { Error, NoReleases, Current, Available };
+
+struct Result {
+    Status status = Status::Error;
+    std::string tag;
+};
+
+Result GetLatestRelease(bool include_prereleases);
+} // namespace UpdateChecker

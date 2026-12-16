@@ -12,8 +12,8 @@
 #include <QDBusObjectPath>
 #endif
 #ifdef ENABLE_QT_UPDATE_CHECKER
-#include <QFuture>
 #include <QFutureWatcher>
+#include "citra_qt/update_checker.h"
 #endif
 #include <QMainWindow>
 #include <QPushButton>
@@ -350,7 +350,8 @@ private slots:
     void OnIncreaseVolume();
     void OnMute();
 #ifdef ENABLE_QT_UPDATE_CHECKER
-    void OnEmulatorUpdateAvailable();
+    void CheckForUpdates(bool manual);
+    void OnUpdateCheckFinished();
 #endif
     void OnSwitchDiskResources(VideoCore::LoadCallbackStage stage, std::size_t value,
                                std::size_t total, const std::string& object);
@@ -495,9 +496,8 @@ private:
     std::shared_ptr<Camera::QtMultimediaCameraHandlerFactory> qt_cameras;
 
 #ifdef ENABLE_QT_UPDATE_CHECKER
-    // Prompt shown when update check succeeds
-    QFuture<QString> update_future;
-    QFutureWatcher<QString> update_watcher;
+    QFutureWatcher<UpdateChecker::Result> update_watcher;
+    bool manual_update_check = false;
 #endif
 
 #ifdef __unix__

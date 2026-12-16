@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 #include <json.hpp>
+#include "citra_qt/update_checker.h"
 
 namespace UpdateChecker {
 
@@ -69,35 +70,67 @@ inline std::optional<Version> ParseVersion(std::string_view tag) {
     return {};
 }
 
-inline std::optional<std::string> SelectRelease(const std::string& body, std::string_view current,
-                                                bool include_prereleases) {
-    auto highest = ParseVersion(current);
-    if (!highest) {
+// GitHub published_at and CMake's build timestamp both use UTC with second precision.
+// A source build has a commit ID, so it must never be compared as if it were version zero.
+inline bool IsUtcTime(std::string_view value) {
+    constexpr std::string_view shape = "0000-00-00T00:00:00Z";
+    if (value.size() != shape.size()) {
+        return false;
+    }
+    for (std::size_t i = 0; i < shape.size(); ++i) {
+        if (shape[i] == '0' ? (value[i] < '0' || value[i] > '9') : value[i] != shape[i]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+inline Result SelectRelease(const std::string& body, std::string_view current,
+                            bool include_prereleases, std::string_view built_at = {}) {
+    const auto installed = ParseVersion(current);
+    if (!installed && !IsUtcTime(built_at)) {
         return {};
     }
     const auto releases = nlohmann::json::parse(body, nullptr, false);
     if (!releases.is_array()) {
         return {};
     }
-    std::optional<std::string> selected;
+    std::optional<Version> highest;
+    std::string selected;
+    std::string published;
+    bool malformed = false;
     for (const auto& release : releases) {
         const auto tag = release.find("tag_name");
         const auto draft = release.find("draft");
         const auto prerelease = release.find("prerelease");
         if (tag == release.end() || !tag->is_string() || draft == release.end() ||
-            *draft != false || prerelease == release.end() || !prerelease->is_boolean()) {
+            !draft->is_boolean() || prerelease == release.end() || !prerelease->is_boolean()) {
+            malformed = true;
             continue;
         }
         const auto& name = tag->get_ref<const std::string&>();
         const auto version = ParseVersion(name);
-        if (!version || *version <= *highest ||
+        if (draft->get<bool>() || !version || (highest && *version <= *highest) ||
             (!include_prereleases && (prerelease->get<bool>() || (*version)[3] != 4))) {
             continue;
+        }
+        if (!installed) {
+            const auto date = release.find("published_at");
+            if (date == release.end() || !date->is_string() ||
+                !IsUtcTime(date->get_ref<const std::string&>())) {
+                malformed = true;
+                continue;
+            }
+            published = date->get<std::string>();
         }
         highest = version;
         selected = name;
     }
-    return selected;
+    if (!highest) {
+        return {malformed ? Status::Error : Status::NoReleases, {}};
+    }
+    const bool newer = installed ? *highest > *installed : published > built_at;
+    return {newer ? Status::Available : Status::Current, selected};
 }
 
 } // namespace UpdateChecker
