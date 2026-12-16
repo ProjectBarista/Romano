@@ -20,7 +20,7 @@ Romano uses its own settings and data directories. If it finds an existing Azaha
 
 ## Builds
 
-[GitHub Actions](https://github.com/ProjectBarista/Romano/actions/workflows/build.yml) produces a Windows x64 archive, a Linux x86-64 AppImage and a source archive with pinned dependencies. It also checks Linux ARM64. macOS builds are paused. Tagged desktop builds check [Romano releases](https://github.com/ProjectBarista/Romano/releases) for updates.
+[GitHub Actions](https://github.com/ProjectBarista/Romano/actions/workflows/build.yml) produces a Windows x64 archive, a Linux x86-64 AppImage and a source archive with pinned dependencies. It also checks Linux ARM64. CI targets Windows and Linux. Android and macOS builds are disabled. Tagged desktop builds check [Romano releases](https://github.com/ProjectBarista/Romano/releases) for updates.
 
 Clone recursively to get the pinned [libbarista](https://github.com/ProjectBarista/libbarista) SDK and other dependencies. The desktop build links the client statically. Barista runs separately.
 
@@ -33,10 +33,6 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 
 Use CMake 3.25 or newer, a C++20 compiler, Qt 6 and the graphics and audio dependencies for your platform. See the [build workflow](.github/workflows/build.yml), [Linux build script](.ci/linux.sh) and [Windows MSVC build script](.ci/win-msvc.sh) for the CI environments. The Windows client needs the Windows SDK with C++/WinRT. If FFmpeg 7 is unavailable, configure with `-DENABLE_FFMPEG=OFF` to omit recording. Use `-DENABLE_BARISTA=OFF` for a build without GamePad support.
-
-## Android
-
-The [Android workflow](https://github.com/ProjectBarista/Romano/actions/workflows/android.yml) checks APKs separately. The standard package is `io.github.projectbarista.romano`. The Play variant adds `.googleplay`. Both can coexist with Azahar. CI uses a development signing key. Android builds leave GamePad support and automatic update checks off.
 
 ## Development and credits
 

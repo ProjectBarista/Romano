@@ -6,7 +6,6 @@ workflow:
   variables:
     JNI_PATH: .
     CORENAME: romano
-    API_LEVEL: 21
     BASE_CORE_ARGS: -DENABLE_LIBRETRO=ON -DENABLE_BARISTA=OFF -DENABLE_TESTS=OFF
     CORE_ARGS: ${BASE_CORE_ARGS}
     EXTRA_PATH: bin/Release
@@ -26,10 +25,6 @@ include:
   # Linux 64-bit
   - project: 'libretro-infrastructure/ci-templates'
     file: '/linux-cmake.yml'
-
-  # Android
-  - project: 'libretro-infrastructure/ci-templates'
-    file: '/android-cmake.yml'
 
 # Stages for building
 stages:
@@ -61,16 +56,3 @@ libretro-build-linux-x64:
     CORE_ARGS: ${BASE_CORE_ARGS} -DENABLE_LTO=OFF
     CC: /usr/bin/gcc-12
     CXX: /usr/bin/g++-12
-
-# Android ARMv8a
-android-arm64-v8a:
-  extends:
-    - .libretro-android-cmake-arm64-v8a
-    - .core-defs
-  variables:
-    ANDROID_NDK_VERSION: 29.0.14206865
-    NDK_ROOT: /android-sdk-linux/ndk/$ANDROID_NDK_VERSION
-    LIBNAME: ${CORENAME}_libretro.so
-  artifacts:
-    paths:
-      - $LIBNAME

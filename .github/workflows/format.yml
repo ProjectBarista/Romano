@@ -28,17 +28,3 @@ jobs:
           persist-credentials: false
       - name: Check changed C and C++ files
         run: ./.ci/clang-format.sh
-
-  ktlint:
-    runs-on: ubuntu-latest
-    container:
-      image: opensauce04/azahar-build-environment:latest
-      options: -u 1001
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Check Kotlin formatting
-        run: ./tools/check-kotlin-formatting.sh
