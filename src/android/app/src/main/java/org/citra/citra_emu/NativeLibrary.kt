@@ -873,6 +873,10 @@ object NativeLibrary {
 
     @Keep
     @JvmStatic
+    fun getApplicationId(): String = BuildConfig.APPLICATION_ID
+
+    @Keep
+    @JvmStatic
     fun getBuildFlavor(): String = BuildConfig.FLAVOR
 
     @Keep

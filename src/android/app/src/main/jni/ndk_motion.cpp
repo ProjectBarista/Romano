@@ -10,6 +10,8 @@
 #include "common/assert.h"
 #include "common/logging/log.h"
 #include "common/vector_math.h"
+#include "jni/android_common/android_common.h"
+#include "jni/id_cache.h"
 #include "jni/ndk_motion.h"
 
 namespace InputManager {
@@ -75,7 +77,18 @@ class NDKMotion final : public Input::MotionDevice {
     }
 
     void Construct() {
-        sensor_manager = ASensorManager_getInstanceForPackage("org.citra.citra_emu");
+        // The Android package varies by flavor and build type, independently of the JNI namespace.
+        static const auto application_id = [] {
+            JNIEnv* env = IDCache::GetEnvForThread();
+            const auto library = IDCache::GetNativeLibraryClass();
+            const auto method =
+                env->GetStaticMethodID(library, "getApplicationId", "()Ljava/lang/String;");
+            const auto id = static_cast<jstring>(env->CallStaticObjectMethod(library, method));
+            auto package = GetJString(env, id);
+            env->DeleteLocalRef(id);
+            return package;
+        }();
+        sensor_manager = ASensorManager_getInstanceForPackage(application_id.c_str());
         looper = ALooper_prepare(ALOOPER_PREPARE_ALLOW_NON_CALLBACKS);
         if (!sensor_manager || !looper) {
             LOG_CRITICAL(Input, "Could not retrieve sensor manager");
