@@ -5,7 +5,9 @@
 #include <map>
 #include <QListWidgetItem>
 #include "citra_qt/configuration/configure_audio.h"
+#ifdef ENABLE_BARISTA
 #include "citra_qt/configuration/configure_barista.h"
+#endif
 #include "citra_qt/configuration/configure_camera.h"
 #include "citra_qt/configuration/configure_debug.h"
 #include "citra_qt/configuration/configure_dialog.h"
@@ -43,8 +45,10 @@ ConfigureDialog::ConfigureDialog(QWidget* parent, HotkeyRegistry& registry_, Cor
       camera_tab{std::make_unique<ConfigureCamera>(this)},
       debug_tab{std::make_unique<ConfigureDebug>(is_powered_on, this)},
       storage_tab{std::make_unique<ConfigureStorage>(is_powered_on, this)},
-      web_tab{std::make_unique<ConfigureWeb>(this)}, ui_tab{std::make_unique<ConfigureUi>(this)},
-      barista_tab{std::make_unique<ConfigureBarista>(this)} {
+      web_tab{std::make_unique<ConfigureWeb>(this)}, ui_tab{std::make_unique<ConfigureUi>(this)} {
+#ifdef ENABLE_BARISTA
+    barista_tab = std::make_unique<ConfigureBarista>(this);
+#endif
     Settings::SetConfiguringGlobal(true);
 
     ui->setupUi(this);
@@ -63,7 +67,9 @@ ConfigureDialog::ConfigureDialog(QWidget* parent, HotkeyRegistry& registry_, Cor
     ui->tabWidget->addTab(storage_tab.get(), tr("Storage"));
     ui->tabWidget->addTab(web_tab.get(), tr("Network"));
     ui->tabWidget->addTab(ui_tab.get(), tr("UI"));
+#ifdef ENABLE_BARISTA
     ui->tabWidget->addTab(barista_tab.get(), tr("Barista"));
+#endif
 
     hotkeys_tab->Populate(registry);
     hotkeys_controller_tab->Populate(registry);
@@ -105,7 +111,9 @@ void ConfigureDialog::SetConfiguration() {
     web_tab->SetConfiguration();
     ui_tab->SetConfiguration();
     storage_tab->SetConfiguration();
+#ifdef ENABLE_BARISTA
     barista_tab->SetConfiguration();
+#endif
 }
 
 void ConfigureDialog::ApplyConfiguration() {
@@ -124,7 +132,9 @@ void ConfigureDialog::ApplyConfiguration() {
     web_tab->ApplyConfiguration();
     ui_tab->ApplyConfiguration();
     storage_tab->ApplyConfiguration();
+#ifdef ENABLE_BARISTA
     barista_tab->ApplyConfiguration();
+#endif
     system.ApplySettings();
     Settings::LogSettings();
 }
@@ -134,13 +144,16 @@ Q_DECLARE_METATYPE(QList<QWidget*>);
 void ConfigureDialog::PopulateSelectionList() {
     ui->selectorList->clear();
 
-    const std::array<std::pair<QString, QList<QWidget*>>, 6> items{
-        {{tr("General"), {general_tab.get(), web_tab.get(), debug_tab.get(), ui_tab.get()}},
+    const std::pair<QString, QList<QWidget*>> items[]{
+         {tr("General"), {general_tab.get(), web_tab.get(), debug_tab.get(), ui_tab.get()}},
          {tr("System"), {system_tab.get(), camera_tab.get(), storage_tab.get()}},
          {tr("Graphics"), {enhancements_tab.get(), layout_tab.get(), graphics_tab.get()}},
          {tr("Audio"), {audio_tab.get()}},
          {tr("Controls"), {input_tab.get(), hotkeys_controller_tab.get(), hotkeys_tab.get()}},
-         {tr("Barista"), {barista_tab.get()}}}};
+#ifdef ENABLE_BARISTA
+         {tr("Barista"), {barista_tab.get()}},
+#endif
+    };
 
     for (const auto& entry : items) {
         auto* const item = new QListWidgetItem(entry.first);
@@ -181,7 +194,9 @@ void ConfigureDialog::RetranslateUI() {
     web_tab->RetranslateUI();
     ui_tab->RetranslateUI();
     storage_tab->RetranslateUI();
+#ifdef ENABLE_BARISTA
     barista_tab->RetranslateUI();
+#endif
 }
 
 void ConfigureDialog::UpdateVisibleTabs() {
@@ -204,7 +219,10 @@ void ConfigureDialog::UpdateVisibleTabs() {
         {storage_tab.get(), tr("Storage")},
         {web_tab.get(), tr("Network")},
         {ui_tab.get(), tr("UI")},
-        {barista_tab.get(), tr("Barista")}};
+#ifdef ENABLE_BARISTA
+        {barista_tab.get(), tr("Barista")},
+#endif
+    };
 
     ui->tabWidget->clear();
 

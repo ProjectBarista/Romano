@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+  <title>Romano</title>
+  <defs>
+    <linearGradient id="espresso" x2=".55" y2="1">
+      <stop stop-color="#432539"/>
+      <stop offset="1" stop-color="#201623"/>
+    </linearGradient>
+    <linearGradient id="crema" x2=".92" y2=".28">
+      <stop stop-color="#ff9740"/>
+      <stop offset="1" stop-color="#ff603d"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="122" height="122" rx="28" fill="url(#espresso)"/>
+  <path fill="#fff1ce" d="M26 61V26H78Q102 26 102 46H46V61Z"/>
+  <path fill="url(#crema)" d="M26 67H46V102H26ZM51 81H81L99 102H75Z"/>
+  <path fill="#ffc765" d="M70 53H78L59 75H51ZM83 53H91L72 75H64ZM96 53H104L85 75H77Z"/>
+</svg>

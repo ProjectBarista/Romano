@@ -1,8 +1,9 @@
 add_executable(citra_room_standalone
     citra_room_standalone.cpp
+    ../citra_room/citra_room.rc
 )
 
-set_target_properties(citra_room_standalone PROPERTIES OUTPUT_NAME "azahar-room")
+set_target_properties(citra_room_standalone PROPERTIES OUTPUT_NAME "romano-room")
 
 if (BSD STREQUAL "NetBSD")
     include(DisablePaxMprotect)

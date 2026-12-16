@@ -118,7 +118,7 @@ if (BUNDLE_TARGET_EXECUTE)
         endif()
 
         # Set up app icon
-        file(COPY_FILE "${source_path}/dist/azahar.svg" "${CMAKE_BINARY_DIR}/dist/org.azahar_emu.Azahar.svg")
+        file(COPY_FILE "${source_path}/dist/romano.svg" "${CMAKE_BINARY_DIR}/dist/io.github.ProjectBarista.Romano.svg")
 
         message(STATUS "Creating AppDir for executable ${executable_path}")
         execute_process(COMMAND ${CMAKE_COMMAND} -E env
@@ -127,7 +127,7 @@ if (BUNDLE_TARGET_EXECUTE)
             ${extra_linuxdeploy_args}
             --plugin checkrt
             --executable "${executable_path}"
-            --icon-file "${CMAKE_BINARY_DIR}/dist/org.azahar_emu.Azahar.svg"
+            --icon-file "${CMAKE_BINARY_DIR}/dist/io.github.ProjectBarista.Romano.svg"
             --desktop-file "${source_path}/dist/${executable_name}.desktop"
             --appdir "${appdir_path}"
             RESULT_VARIABLE linuxdeploy_appdir_result
@@ -137,7 +137,13 @@ if (BUNDLE_TARGET_EXECUTE)
         endif()
 
         # appimagetool recommends a PNG/XPM .DirIcon (SVG is discouraged).
-        file(COPY_FILE "${source_path}/dist/azahar.png" "${appdir_path}/org.azahar_emu.Azahar.png")
+        file(COPY_FILE "${source_path}/dist/romano.png" "${appdir_path}/io.github.ProjectBarista.Romano.png")
+
+        if (enable_qt AND EXISTS "${source_path}/externals/libbarista/LICENSE")
+            file(COPY "${source_path}/LICENSE.txt" DESTINATION "${appdir_path}/usr/share/licenses/romano")
+            file(COPY "${source_path}/externals/libbarista/LICENSE" "${source_path}/externals/libbarista/NOTICE.md"
+                 DESTINATION "${appdir_path}/usr/share/licenses/romano/libbarista")
+        endif()
 
         message(STATUS "Creating AppImage for executable ${executable_path}")
         execute_process(COMMAND ${CMAKE_COMMAND} -E env

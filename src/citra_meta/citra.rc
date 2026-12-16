@@ -8,7 +8,7 @@
 // remains consistent on all systems.
 // QT requires that the default application icon is named IDI_ICON1
 
-IDI_ICON1               ICON                    "../../dist/azahar.ico"
+IDI_ICON1               ICON                    "../../dist/romano.ico"
 
 
 /////////////////////////////////////////////////////////////////////////////
@@ -16,4 +16,4 @@ IDI_ICON1               ICON                    "../../dist/azahar.ico"
 // RT_MANIFEST
 //
 
-0                       RT_MANIFEST             "../../dist/azahar.manifest"
+1                       RT_MANIFEST             "../../dist/romano.manifest"

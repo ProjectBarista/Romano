@@ -6,7 +6,7 @@
 
 // Icon with lowest ID value placed first to ensure application icon
 // remains consistent on all systems.
-CITRA_ICON              ICON                    "../../dist/azahar.ico"
+CITRA_ICON              ICON                    "../../dist/romano.ico"
 
 
 /////////////////////////////////////////////////////////////////////////////
@@ -14,4 +14,4 @@ CITRA_ICON              ICON                    "../../dist/azahar.ico"
 // RT_MANIFEST
 //
 
-0                       RT_MANIFEST             "../../dist/azahar.manifest"
+1                       RT_MANIFEST             "../../dist/romano.manifest"

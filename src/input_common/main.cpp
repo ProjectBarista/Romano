@@ -11,7 +11,9 @@
 #include "input_common/gcadapter/gc_adapter.h"
 #include "input_common/gcadapter/gc_poller.h"
 #endif
+#ifdef ENABLE_BARISTA
 #include "input_common/barista.h"
+#endif
 #include "input_common/keyboard.h"
 #include "input_common/main.h"
 #include "input_common/motion_emu.h"
@@ -48,6 +50,7 @@ void Init() {
     Input::RegisterFactory<Input::MotionDevice>("motion_emu", motion_emu);
     Input::RegisterFactory<Input::TouchDevice>("touch_from_button",
                                                std::make_shared<TouchFromButtonFactory>());
+#ifdef ENABLE_BARISTA
     Input::RegisterFactory<Input::ButtonDevice>("barista",
                                                 std::make_shared<BaristaButtonFactory>());
     Input::RegisterFactory<Input::AnalogDevice>("barista",
@@ -56,7 +59,7 @@ void Init() {
                                                std::make_shared<BaristaTouchFactory>());
     Input::RegisterFactory<Input::MotionDevice>("barista",
                                                 std::make_shared<BaristaMotionFactory>());
-
+#endif
     sdl = SDL::Init();
 
     udp = CemuhookUDP::Init();
@@ -69,10 +72,12 @@ void Shutdown() {
     gcbuttons.reset();
     gcanalog.reset();
 #endif
+#ifdef ENABLE_BARISTA
     Input::UnregisterFactory<Input::ButtonDevice>("barista");
     Input::UnregisterFactory<Input::AnalogDevice>("barista");
     Input::UnregisterFactory<Input::TouchDevice>("barista");
     Input::UnregisterFactory<Input::MotionDevice>("barista");
+#endif
     Input::UnregisterFactory<Input::ButtonDevice>("keyboard");
     keyboard.reset();
     Input::UnregisterFactory<Input::AnalogDevice>("analog_from_button");
@@ -299,9 +304,11 @@ std::vector<std::unique_ptr<DevicePoller>> GetPollers(DeviceType type) {
     }
 #endif
 
+#ifdef ENABLE_BARISTA
     auto barista_pollers = GetBaristaPollers(type);
     pollers.insert(pollers.end(), std::make_move_iterator(barista_pollers.begin()),
                    std::make_move_iterator(barista_pollers.end()));
+#endif
 
     return pollers;
 }

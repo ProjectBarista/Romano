@@ -1,20 +1,15 @@
-#!/bin/bash -ex
+#!/usr/bin/env bash
+set -euo pipefail
 
-GITREV="`git show -s --format='%h'`" || true
-
-if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-    TAG_NAME=$GITHUB_REF_NAME
-elif [[ -n $GITREV ]]; then
-    TAG_NAME=$GITREV
-else
-    TAG_NAME=unknown
+tag=$(git rev-parse --short HEAD)
+if [[ ${GITHUB_REF_TYPE:-} == tag ]]; then
+    tag=${GITHUB_REF_NAME//\//-}
 fi
 
-echo "Tag name is: $TAG_NAME"
-
-docker build --no-cache -f docker/azahar-room/Dockerfile -t azahar-room:$TAG_NAME .
+docker build -f docker/romano-room/Dockerfile -t "romano-room:$tag" .
 mkdir -p build
-FILENAME="azahar-room-$TARGET-$TAG_NAME.dockerimage"
-docker save azahar-room:$TAG_NAME > build/$FILENAME
-
-echo "DOCKER_IMAGE_PATH=artifacts/$FILENAME" >> $GITHUB_ENV
+filename="romano-room-$TARGET-$tag.dockerimage"
+docker save --output "build/$filename" "romano-room:$tag"
+if [[ -n ${GITHUB_ENV:-} ]]; then
+    echo "DOCKER_IMAGE_PATH=artifacts/$filename" >> "$GITHUB_ENV"
+fi

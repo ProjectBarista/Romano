@@ -11,11 +11,11 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string notr="true">Azahar</string>
+   <string notr="true">Romano</string>
   </property>
   <property name="windowIcon">
    <iconset>
-    <normaloff>dist/azahar.png</normaloff>dist/azahar.png</iconset>
+    <normaloff>:/icons/default/256x256/romano.png</normaloff>:/icons/default/256x256/romano.png</iconset>
   </property>
   <property name="tabShape">
    <enum>QTabWidget::Rounded</enum>
@@ -78,7 +78,7 @@
     </widget>
     <widget class="QMenu" name="menu_Open_Folder">
      <property name="title">
-      <string>Open Azahar Folder</string>
+      <string>Open Romano Folder</string>
      </property>
      <addaction name="action_Open_Citra_Folder"/>
      <addaction name="action_Open_NAND_Folder"/>
@@ -348,12 +348,12 @@
   </action>
   <action name="action_FAQ">
    <property name="text">
-    <string>FAQ</string>
+    <string>Romano Help</string>
    </property>
   </action>
   <action name="action_About">
    <property name="text">
-    <string>About Azahar</string>
+    <string>About Romano</string>
    </property>
    <property name="menuRole">
     <enum>QAction::AboutRole</enum>
@@ -595,7 +595,7 @@
     <string>Open Log Folder</string>
    </property>
    <property name="toolTip">
-    <string>Opens the Azahar Log folder</string>
+    <string>Opens the Romano Log folder</string>
    </property>
   </action>
   <action name="action_Screen_Layout_Default">
@@ -736,7 +736,7 @@
   </action>
   <action name="action_Report_Compatibility">
    <property name="text">
-    <string>Report Compatibility</string>
+    <string>Report a Romano Issue</string>
    </property>
   </action>
   <action name="action_Restart">

@@ -1,14 +1,18 @@
-name: citra-format
+name: Romano formatting
 
 on:
-  push:
-    branches: [ "*" ]
   pull_request:
-    branches: [ master ]
+    branches: [main]
+
+permissions:
+  contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/master')) && github.ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
+
+env:
+  COMMIT_RANGE: ${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}
 
 jobs:
   clang-format:
@@ -19,10 +23,10 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
-      - name: Build
-        env:
-          COMMIT_RANGE: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Check changed C and C++ files
         run: ./.ci/clang-format.sh
 
   ktlint:
@@ -33,6 +37,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
-      - name: Build
+          persist-credentials: false
+      - name: Check Kotlin formatting
         run: ./tools/check-kotlin-formatting.sh

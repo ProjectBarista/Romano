@@ -34,9 +34,6 @@ add_library(citra_qt STATIC EXCLUDE_FROM_ALL
     configuration/configure.ui
     configuration/configuration_shared.cpp
     configuration/configuration_shared.h
-    configuration/configure_barista.cpp
-    configuration/configure_barista.h
-    configuration/configure_barista.ui
     configuration/configure_audio.cpp
     configuration/configure_audio.h
     configuration/configure_audio.ui
@@ -195,6 +192,14 @@ add_library(citra_qt STATIC EXCLUDE_FROM_ALL
     util/util.h
 )
 
+if (ENABLE_BARISTA)
+    target_sources(citra_qt PRIVATE
+        configuration/configure_barista.cpp
+        configuration/configure_barista.h
+        configuration/configure_barista.ui
+    )
+endif()
+
 target_include_directories(citra_qt PUBLIC ${CMAKE_BINARY_DIR}/src)
 
 if(ENABLE_FFMPEG)
@@ -241,7 +246,7 @@ endif()
 
 if (ENABLE_QT_UPDATE_CHECKER)
     target_link_libraries(citra_qt PRIVATE httplib json-headers)
-    target_sources(citra_qt PRIVATE update_checker.cpp)
+    target_sources(citra_qt PRIVATE update_checker.cpp romano_release.h)
     target_compile_definitions(citra_qt PUBLIC ENABLE_QT_UPDATE_CHECKER)
 endif()
 
@@ -368,7 +373,9 @@ target_compile_definitions(citra_qt PRIVATE
     -DQT_NO_CAST_TO_ASCII
 )
 
-if (ENABLE_DISCORD_RPC)
+set(ROMANO_DISCORD_APP_ID "" CACHE STRING "Discord application ID registered for Romano")
+if (ENABLE_DISCORD_RPC AND ROMANO_DISCORD_APP_ID MATCHES "^[0-9]+$")
+    target_compile_definitions(citra_qt PRIVATE ROMANO_DISCORD_APP_ID="${ROMANO_DISCORD_APP_ID}")
     target_sources(citra_qt PUBLIC
         discord_impl.cpp
         discord_impl.h

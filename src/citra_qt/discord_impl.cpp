@@ -16,9 +16,7 @@ namespace DiscordRPC {
 DiscordImpl::DiscordImpl(const Core::System& system_) : system{system_} {
     DiscordEventHandlers handlers{};
 
-    // The number is the client ID for Citra, it's used for images and the
-    // application name
-    Discord_Initialize("1345366770436800533", &handlers, 1, nullptr);
+    Discord_Initialize(ROMANO_DISCORD_APP_ID, &handlers, 1, nullptr);
 }
 
 DiscordImpl::~DiscordImpl() {

@@ -2,6 +2,8 @@
 <assembly manifestVersion="1.0"
     xmlns="urn:schemas-microsoft-com:asm.v1"
     xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">
+  <assemblyIdentity name="io.github.ProjectBarista.Romano" version="1.0.0.0"
+      type="win32"/>
   <asmv3:application>
     <asmv3:windowsSettings>
       <!-- Windows 7/8/8.1/10 -->
@@ -19,10 +21,10 @@
           xmlns="http://schemas.microsoft.com/SMI/2017/WindowsSettings">
         true
       </gdiScaling>
-      <ws2:longPathAware
-          xmlns:ws3="http://schemas.microsoft.com/SMI/2016/WindowsSettings">
+      <longPathAware
+          xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">
         true
-      </ws2:longPathAware>
+      </longPathAware>
     </asmv3:windowsSettings>
   </asmv3:application>
   <compatibility

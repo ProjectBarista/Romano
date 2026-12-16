@@ -1,8 +1,6 @@
 add_library(input_common STATIC EXCLUDE_FROM_ALL
     analog_from_button.cpp
     analog_from_button.h
-    barista.cpp
-    barista.h
     keyboard.cpp
     keyboard.h
     main.cpp
@@ -21,6 +19,10 @@ add_library(input_common STATIC EXCLUDE_FROM_ALL
     udp/udp.cpp
     udp/udp.h
 )
+
+if (ENABLE_BARISTA)
+    target_sources(input_common PRIVATE barista.cpp barista.h)
+endif()
 
 if(ENABLE_SDL2)
     target_sources(input_common PRIVATE

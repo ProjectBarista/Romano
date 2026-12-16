@@ -4,7 +4,6 @@ add_library(citra_room STATIC EXCLUDE_FROM_ALL
     precompiled_headers.h
     citra_room.cpp
     citra_room.h
-    citra_room.rc
 )
 
 create_target_directory_groups(citra_room)

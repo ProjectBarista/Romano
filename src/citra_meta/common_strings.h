@@ -9,6 +9,7 @@
 namespace Common {
 
 constexpr char help_string[] =
+    "Romano | ProjectBarista\n"
     "Usage: {} [options] <file path>\n"
     "-c  [path]                  Z3DS compress a ROM located at the given path\n"
     "                              (optionally provide '-o [path]' for output directory)\n"
@@ -23,7 +24,7 @@ constexpr char help_string[] =
     "alongside --movie-record)\n"
 #ifdef ENABLE_ROOM
     "    --room                  Utilize dedicated multiplayer room functionality (equivalent to "
-    "the old citra-room executable)\n"
+    "the romano-room executable)\n"
 #endif
     "-v, --version               Output version information and exit\n"
     "-w, --windowed              Start in windowed mode\n"

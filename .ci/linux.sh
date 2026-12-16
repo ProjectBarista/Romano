@@ -24,7 +24,8 @@ cmake .. -G Ninja \
     -DCMAKE_C_COMPILER_LAUNCHER=ccache \
     -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
     -DENABLE_ROOM_STANDALONE=OFF \
-    -DENABLE_DISCORD_RPC=ON \
+    -DENABLE_DISCORD_RPC=OFF \
+    -DENABLE_BARISTA=ON \
     "${EXTRA_CMAKE_FLAGS[@]}"
 ninja
 strip -s bin/Release/*
@@ -37,4 +38,4 @@ else
     ccache -s -v
 fi
 
-ctest -VV -C Release
+ctest --output-on-failure -C Release

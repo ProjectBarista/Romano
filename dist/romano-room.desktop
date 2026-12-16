@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Romano Room
+Comment=Multiplayer room host for Romano
+Icon=io.github.ProjectBarista.Romano
+TryExec=romano-room
+Exec=romano-room %f
+Categories=Game;Emulator;
+Keywords=3DS;Nintendo;

@@ -3,6 +3,10 @@ include_directories(.)
 
 include(GenerateSettingKeys)
 
+if (ENABLE_BARISTA)
+    add_compile_definitions(ENABLE_BARISTA)
+endif()
+
 # CMake seems to only define _DEBUG on Windows
 set_property(DIRECTORY APPEND PROPERTY
     COMPILE_DEFINITIONS $<$<CONFIG:Debug>:_DEBUG> $<$<NOT:$<CONFIG:Debug>>:NDEBUG>)

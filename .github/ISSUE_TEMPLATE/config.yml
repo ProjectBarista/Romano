@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Azahar Discord
-    url: https://discord.com/invite/4ZjMpAp3M6
-    about: If you are experiencing an issue and you need support, or if you have a general question, try asking in the official Discord linked here. *Discussion of piracy is not allowed.*
+  - name: Romano documentation
+    url: https://github.com/ProjectBarista/Romano#readme
+    about: Read the setup instructions for Romano.
+  - name: Barista GamePad setup
+    url: https://github.com/ProjectBarista/Barista/blob/main/docs/user-guide.md
+    about: Get help with pairing, Wi-Fi adapters and the Barista service.

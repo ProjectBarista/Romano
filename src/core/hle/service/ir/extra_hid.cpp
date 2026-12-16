@@ -6,7 +6,9 @@
 #include "common/alignment.h"
 #include "common/settings.h"
 #include "core/core_timing.h"
-#include "core/frontend/barista/barista_app_hook.h"
+#ifdef ENABLE_BARISTA
+#include "core/frontend/barista/gamepad.h"
+#endif
 #include "core/hle/service/hid/hid.h"
 #include "core/hle/service/ir/extra_hid.h"
 #include "core/movie.h"
@@ -266,22 +268,23 @@ void ExtraHID::SendHIDStatus() {
         bool zl_pressed = zl->GetStatus();
         bool zr_pressed = zr->GetStatus();
 
-        std::array<u8, 128> barista_report{};
-        const bool has_barista_input = Settings::values.barista_enable_input.GetValue() &&
-                                       BaristaAppHook::ReadInput(barista_report);
+#ifdef ENABLE_BARISTA
+        Barista::Input barista_report{};
+        const bool has_barista_input = Barista::ReadInput(barista_report);
         if (has_barista_input) {
-            auto [bx, by] = BaristaAppHook::DecodeStick(barista_report, true);
+            auto [bx, by] = barista_report.c_stick;
             if (std::abs(bx) > 0.05f || std::abs(by) > 0.05f) {
                 x = bx;
                 y = by;
             }
-            if (BaristaAppHook::IsButtonPressed(barista_report, BaristaAppHook::Button::ZL)) {
+            if (barista_report.ButtonPressed(Barista::Button::ZL)) {
                 zl_pressed = true;
             }
-            if (BaristaAppHook::IsButtonPressed(barista_report, BaristaAppHook::Button::ZR)) {
+            if (barista_report.ButtonPressed(Barista::Button::ZR)) {
                 zr_pressed = true;
             }
         }
+#endif
 
         response.c_stick.header.Assign(static_cast<u8>(ResponseID::PollHID));
         response.c_stick.c_stick_x.Assign(static_cast<u32>(C_STICK_CENTER + C_STICK_RADIUS * x));

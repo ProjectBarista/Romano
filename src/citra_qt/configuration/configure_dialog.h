@@ -77,5 +77,7 @@ private:
     std::unique_ptr<ConfigureStorage> storage_tab;
     std::unique_ptr<ConfigureWeb> web_tab;
     std::unique_ptr<ConfigureUi> ui_tab;
+#ifdef ENABLE_BARISTA
     std::unique_ptr<ConfigureBarista> barista_tab;
+#endif
 };

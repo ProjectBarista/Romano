@@ -1,4 +1,4 @@
-#!/bin/sh -ex
+#!/bin/bash -ex
 
 mkdir build && cd build
 
@@ -12,12 +12,16 @@ cmake .. -G Ninja \
     -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
     -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake \
     -DVCPKG_TARGET_TRIPLET=x64-windows-release \
-    -DENABLE_DISCORD_RPC=ON \
+    -DENABLE_DISCORD_RPC=OFF \
+    -DENABLE_BARISTA=ON \
 	"${EXTRA_CMAKE_FLAGS[@]}"
 ninja
 ninja bundle
 strip -s bundle/*.exe
+mkdir -p bundle/licenses/libbarista
+cp ../LICENSE.txt bundle/licenses/
+cp ../externals/libbarista/{LICENSE,NOTICE.md} bundle/licenses/libbarista/
 
 ccache -s -v
 
-ctest -VV -C Release || echo "::error ::Test error occurred on Windows build"
+ctest --output-on-failure -C Release

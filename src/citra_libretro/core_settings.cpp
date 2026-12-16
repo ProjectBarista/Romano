@@ -634,7 +634,7 @@ static constexpr retro_core_option_v2_definition option_definitions[] = {
         config::category::storage,
         {
             { "LibRetro Default", "LibRetro Default" },
-            { "Azahar Default", "Azahar Default" },
+            { "Azahar Default", "Romano Default" },
             { nullptr, nullptr }
         },
         "LibRetro Default"
@@ -1113,7 +1113,7 @@ static void ParseStorageOptions(void) {
 
             // Ensure that this new dir exists
             if (!FileUtil::CreateDir(target_dir)) {
-                LOG_ERROR(Frontend, "Failed to create \"{}\". Using Azahar's default paths.",
+                LOG_ERROR(Frontend, "Failed to create \"{}\". Using Romano's default paths.",
                           target_dir);
             } else {
                 FileUtil::SetUserPath(target_dir);

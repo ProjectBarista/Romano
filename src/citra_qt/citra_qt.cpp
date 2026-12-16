@@ -7,6 +7,7 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <thread>
 #include <unordered_map>
 #include <QFileDialog>
@@ -112,7 +113,9 @@
 #include "core/file_sys/archive_extsavedata.h"
 #include "core/file_sys/archive_source_sd_savedata.h"
 #include "core/frontend/applets/default_applets.h"
-#include "core/frontend/barista/barista_app_hook.h"
+#ifdef ENABLE_BARISTA
+#include "core/frontend/barista/gamepad.h"
+#endif
 #include "core/hle/service/am/am.h"
 #include "core/hle/service/fs/archive.h"
 #include "core/hle/service/nfc/nfc.h"
@@ -230,13 +233,18 @@ static QString PrettyProductName() {
     return QSysInfo::prettyProductName();
 }
 
+static bool HasCommandOutput() {
+#ifdef _WIN32
+    const HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
+    return output != nullptr && output != INVALID_HANDLE_VALUE;
+#else
+    return true;
+#endif
+}
+
 void GMainWindow::ShowCommandOutput(std::string title, std::string message) {
 #ifdef _WIN32
-    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
-
-    BOOL isSTDOutputHandled = h != nullptr && h != INVALID_HANDLE_VALUE;
-
-    if (isSTDOutputHandled) {
+    if (HasCommandOutput()) {
         std::cout << message << std::endl;
     } else {
         boost::replace_all(message, " ", "\u00a0"); // Non-breaking space
@@ -259,19 +267,10 @@ bool IsPrereleaseBuild() {
 
 #ifdef ENABLE_QT_UPDATE_CHECKER
 static bool ShouldCheckForPrereleaseUpdates() {
-    const bool update_channel = UISettings::values.update_check_channel.GetValue();
+    const int update_channel = UISettings::values.update_check_channel.GetValue();
     const bool using_prerelease_channel =
         (update_channel == UISettings::UpdateCheckChannels::PRERELEASE);
     return (IsPrereleaseBuild() || using_prerelease_channel);
-}
-
-static int GetMajorVersion(const std::string& version) {
-    size_t dot = version.find('.');
-    try {
-        return std::stoi(version.substr(0, dot));
-    } catch (...) {
-        return 0;
-    }
 }
 #endif
 
@@ -393,7 +392,7 @@ GMainWindow::GMainWindow(Core::System& system_)
         }
 
         if (args[i] == QStringLiteral("--version") || args[i] == QStringLiteral("-v")) {
-            const std::string version_string = std::string("Azahar ") + Common::g_build_fullname;
+            const std::string version_string = std::string("Romano ") + Common::g_build_fullname;
             ShowCommandOutput("Version", version_string);
             exit(0);
         }
@@ -472,7 +471,7 @@ GMainWindow::GMainWindow(Core::System& system_)
     ConnectMenuEvents();
     ConnectWidgetEvents();
 
-    LOG_INFO(Frontend, "Azahar Version: {} | {}-{}", Common::g_build_fullname, Common::g_scm_branch,
+    LOG_INFO(Frontend, "Romano Version: {} | {}-{}", Common::g_build_fullname, Common::g_scm_branch,
              Common::g_scm_desc);
     std::string build_variant = Common::g_build_variant;
     if (build_variant == "") {
@@ -502,9 +501,10 @@ GMainWindow::GMainWindow(Core::System& system_)
     LOG_INFO(Frontend, "Host Swap: {:.2f} GiB", mem_info.total_swap_memory / f64{1_GiB});
     UpdateWindowTitle();
 
-    QIcon azahar_icon = QIcon(QString::fromStdString(":/icons/default/256x256/azahar.png"));
-    render_window->setWindowIcon(azahar_icon);
-    secondary_window->setWindowIcon(azahar_icon);
+    const QIcon romano_icon(QStringLiteral(":/icons/default/256x256/romano.png"));
+    QApplication::setWindowIcon(romano_icon);
+    render_window->setWindowIcon(romano_icon);
+    secondary_window->setWindowIcon(romano_icon);
 
     show();
 
@@ -517,29 +517,21 @@ GMainWindow::GMainWindow(Core::System& system_)
     if (AppleUtils::IsRunningFromTerminal()) {
         QMessageBox::warning(
             this, tr("Warning"),
-            tr("The `azahar` executable is being run directly rather than via the Azahar.app "
+            tr("The `romano` executable is being run directly rather than via the Romano.app "
                "bundle.\n\n"
                "When run this way, the app may be missing certain functionality such as camera "
                "emulation.\n\n"
-               "It is recommended to instead run Azahar using the `open` command, e.g.:\n"
-               "`open ./Azahar.app`"));
+               "It is recommended to instead run Romano using the `open` command, e.g.:\n"
+               "`open ./Romano.app`"));
     }
 #endif
 
 #ifdef ENABLE_QT_UPDATE_CHECKER
     if (UISettings::values.check_for_update_on_start) {
-        update_future = QtConcurrent::run([]() -> QString {
-            const std::optional<std::string> latest_release_tag =
-                UpdateChecker::GetLatestRelease(ShouldCheckForPrereleaseUpdates());
-
-            if (latest_release_tag && latest_release_tag.value() != Common::g_build_fullname) {
-                const int latest_major_version = GetMajorVersion(latest_release_tag.value());
-                const int current_major_version = GetMajorVersion(Common::g_build_fullname);
-                if (current_major_version <= latest_major_version) {
-                    return QString::fromStdString(latest_release_tag.value());
-                }
-            }
-            return QString{};
+        const bool prereleases = ShouldCheckForPrereleaseUpdates();
+        update_future = QtConcurrent::run([prereleases]() -> QString {
+            const auto tag = UpdateChecker::GetLatestRelease(prereleases);
+            return tag ? QString::fromStdString(*tag) : QString{};
         });
         QObject::connect(&update_watcher, &QFutureWatcher<QString>::finished, this,
                          &GMainWindow::OnEmulatorUpdateAvailable);
@@ -559,14 +551,15 @@ GMainWindow::GMainWindow(Core::System& system_)
     physical_devices = GetVulkanPhysicalDevices();
 #endif
 
+#ifdef ENABLE_BARISTA
     // Initialize Barista Wii U GamePad integration
     {
-        std::vector<u8> canvas(864 * 480 * 3, 24);
-        QImage logo(QStringLiteral(":/icons/default/256x256/azahar.png"));
+        std::vector<u8> canvas(854 * 480 * 3, 24);
+        QImage logo(QStringLiteral(":/icons/default/256x256/romano.png"));
         if (!logo.isNull()) {
             QImage scaled = logo.scaled(256, 256, Qt::KeepAspectRatio, Qt::SmoothTransformation)
                                 .convertToFormat(QImage::Format_RGBA8888);
-            const int start_x = (864 - scaled.width()) / 2;
+            const int start_x = (854 - scaled.width()) / 2;
             const int start_y = (480 - scaled.height()) / 2;
             for (int y = 0; y < scaled.height(); ++y) {
                 const u8* src_line = scaled.constScanLine(y);
@@ -578,7 +571,7 @@ GMainWindow::GMainWindow(Core::System& system_)
                     if (a == 0) {
                         continue;
                     }
-                    const size_t dst = ((y + start_y) * 864 + (x + start_x)) * 3;
+                    const size_t dst = ((y + start_y) * 854 + (x + start_x)) * 3;
                     if (a == 255) {
                         canvas[dst + 0] = r;
                         canvas[dst + 1] = g;
@@ -595,10 +588,11 @@ GMainWindow::GMainWindow(Core::System& system_)
                 }
             }
         }
-        BaristaAppHook::Initialize(std::move(canvas), 864, 480,
+        Barista::Initialize(std::move(canvas),
                                    Settings::values.barista_socket_path.GetValue(),
                                    Settings::values.barista_enabled.GetValue());
     }
+#endif
 
     if (!game_path.isEmpty()) {
         BootGame(game_path);
@@ -614,7 +608,9 @@ GMainWindow::~GMainWindow() {
 
     Pica::g_debug_context.reset();
     Network::Shutdown();
-    BaristaAppHook::Shutdown();
+#ifdef ENABLE_BARISTA
+    Barista::Shutdown();
+#endif
 }
 
 void GMainWindow::InitializeWidgets() {
@@ -952,7 +948,7 @@ void GMainWindow::InitializeHotkeys() {
     link_action_shortcut(ui->action_Load_File, QStringLiteral("Load File"));
     link_action_shortcut(ui->action_Load_Amiibo, QStringLiteral("Load Amiibo"));
     link_action_shortcut(ui->action_Remove_Amiibo, QStringLiteral("Remove Amiibo"));
-    link_action_shortcut(ui->action_Exit, QStringLiteral("Exit Azahar"));
+    link_action_shortcut(ui->action_Exit, QStringLiteral("Exit Romano"));
     link_action_shortcut(ui->action_Restart, QStringLiteral("Restart Emulation"));
     link_action_shortcut(ui->action_Pause, QStringLiteral("Continue/Pause Emulation"));
     link_action_shortcut(ui->action_Stop, QStringLiteral("Stop Emulation"));
@@ -1299,7 +1295,7 @@ void GMainWindow::ConnectMenuEvents() {
     connect_menu(ui->action_Restart, [this] { BootGame(QString(game_path)); });
     connect_menu(ui->action_Report_Compatibility, []() {
         QDesktopServices::openUrl(QUrl(QStringLiteral(
-            "https://github.com/azahar-emu/compatibility-list/blob/master/CONTRIBUTING.md")));
+            "https://github.com/ProjectBarista/Romano/issues/new/choose")));
     });
     connect_menu(ui->action_Configure, &GMainWindow::OnConfigure, QAction::PreferencesRole);
     connect_menu(ui->action_Configure_Current_Game, &GMainWindow::OnConfigurePerGame);
@@ -1391,7 +1387,7 @@ void GMainWindow::ConnectMenuEvents() {
         QDesktopServices::openUrl(QUrl::fromLocalFile(path));
     });
     connect_menu(ui->action_FAQ, []() {
-        QDesktopServices::openUrl(QUrl(QStringLiteral("https://azahar-emu.org/pages/faq/")));
+        QDesktopServices::openUrl(QUrl(QStringLiteral("https://github.com/ProjectBarista/Romano#readme")));
     });
     connect_menu(ui->action_About, &GMainWindow::OnMenuAboutCitra, QAction::AboutRole);
 }
@@ -1468,7 +1464,7 @@ static std::optional<QDBusObjectPath> HoldWakeLockLinux(u32 window_id = 0) {
     //: TRANSLATORS: This string is shown to the user to explain why Citra needs to prevent the
     //: computer from sleeping
     options.insert(QString::fromLatin1("reason"),
-                   QCoreApplication::translate("GMainWindow", "Azahar is running an application"));
+                   QCoreApplication::translate("GMainWindow", "Romano is running an application"));
     // 0x4: Suspend lock; 0x8: Idle lock
     QDBusReply<QDBusObjectPath> reply =
         xdp.call(QString::fromLatin1("Inhibit"),
@@ -1565,7 +1561,7 @@ bool GMainWindow::LoadROM(const QString& filename) {
                                   tr("Encrypted applications are not supported.<br/>"
                                      "<a "
                                      "href='https://azahar-emu.org/blog/game-loading-changes/'>"
-                                     "Please check our blog for more info.</a>"));
+                                     "Read the Azahar article for more information.</a>"));
             break;
         }
         case Core::System::ResultStatus::ErrorLoader_ErrorInvalidFormat:
@@ -1574,7 +1570,7 @@ bool GMainWindow::LoadROM(const QString& filename) {
 
         case Core::System::ResultStatus::ErrorLoader_ErrorGbaTitle:
             QMessageBox::critical(this, tr("Unsupported application"),
-                                  tr("GBA Virtual Console is not supported by Azahar."));
+                                  tr("GBA Virtual Console is not supported by Romano."));
             break;
 
         case Core::System::ResultStatus::ErrorArticDisconnected:
@@ -1653,7 +1649,7 @@ void GMainWindow::BootGame(const QString& filename) {
 
     show_artic_label = is_artic;
 
-    LOG_INFO(Frontend, "Azahar starting...");
+    LOG_INFO(Frontend, "Romano starting...");
     if (!is_artic) {
         StoreRecentFile(filename); // Put the filename on top of the list
     }
@@ -1782,7 +1778,9 @@ void GMainWindow::BootGame(const QString& filename) {
     loading_screen->show();
 
     emulation_running = true;
-    BaristaAppHook::SetGameActive(true);
+#ifdef ENABLE_BARISTA
+    Barista::SetGameActive(true);
+#endif
     if (ui->action_Fullscreen->isChecked()) {
         ShowFullscreen();
     }
@@ -1886,7 +1884,9 @@ void GMainWindow::ShutdownGame() {
     UpdateSaveStates();
 
     emulation_running = false;
-    BaristaAppHook::SetGameActive(false);
+#ifdef ENABLE_BARISTA
+    Barista::SetGameActive(false);
+#endif
 
     game_title.clear();
     UpdateWindowTitle();
@@ -2364,7 +2364,7 @@ void GMainWindow::OnGameListCreateShortcut(u64 program_id, const std::string& ga
     if (CreateShortcutMessagesGUI(this, CREATE_SHORTCUT_MSGBOX_FULLSCREEN_PROMPT, qt_game_title)) {
         arguments = "-f " + arguments;
     }
-    const std::string comment = fmt::format("Start {:s} with the Azahar Emulator", game_title);
+    const std::string comment = fmt::format("Start {:s} with the Romano Emulator", game_title);
     const std::string categories = "Game;Emulator;Qt;";
     const std::string keywords = "3ds;Nintendo;";
 
@@ -2398,7 +2398,7 @@ void GMainWindow::OnGameListDumpRomFS(QString game_path, u64 program_id) {
                 const auto& [base, update] = future_watcher->result();
                 if (base != Loader::ResultStatus::Success) {
                     QMessageBox::critical(
-                        this, QStringLiteral("Azahar"),
+                        this, QStringLiteral("Romano"),
                         tr("Could not dump base RomFS.\nRefer to the log for details."));
                     return;
                 }
@@ -2492,14 +2492,14 @@ void GMainWindow::OnMenuSetUpSystemFiles() {
     QVBoxLayout layout(&dialog);
 
     QLabel label_description(
-        tr("<p>Azahar needs console unique data and firmware files from a real console to be "
+        tr("<p>Romano needs console unique data and firmware files from a real console to be "
            "able to use some of its features.<br>Such files and data can be set up with the <a "
            "href=https://github.com/azahar-emu/ArticSetupTool>Azahar "
            "Artic Setup Tool</a><br>Notes:<ul><li><b>This operation will install console unique "
-           "data to Azahar, do not share your user or nand folders<br>after performing the setup "
-           "process!</b></li><li>While doing the setup process, Azahar will link to the console "
+           "data to Romano, do not share your user or nand folders<br>after performing the setup "
+           "process!</b></li><li>While doing the setup process, Romano will link to the console "
            "running the setup tool. You can unlink the<br>console later from the System tab in the "
-           "emulator configuration menu.</li><li>Do not go online with both Azahar and your 3DS "
+           "emulator configuration menu.</li><li>Do not go online with both Romano and your 3DS "
            "console at the same time after setting up system files,<br>as it could cause "
            "issues.</li><li>Old 3DS setup is needed for the New 3DS setup to work (doing both "
            "setup modes is recommended).</li><li>Both setup modes will work regardless of the "
@@ -2666,7 +2666,7 @@ void GMainWindow::OnCIAInstallReport(Service::AM::InstallStatus status, QString 
                               tr("Your CIA file is encrypted.<br/>"
                                  "<a "
                                  "href='https://azahar-emu.org/blog/game-loading-changes/'>"
-                                 "Please check our blog for more info.</a>"));
+                                 "Read the Azahar article for more information.</a>"));
         break;
     case Service::AM::InstallStatus::ErrorFileNotFound:
         QMessageBox::critical(this, tr("Unable to find File"),
@@ -2775,10 +2775,10 @@ void GMainWindow::UninstallTitles(
     future_watcher.waitForFinished();
 
     if (failed) {
-        QMessageBox::critical(this, QStringLiteral("Azahar"),
+        QMessageBox::critical(this, QStringLiteral("Romano"),
                               tr("Failed to uninstall '%1'.").arg(failed_name));
     } else if (!future_watcher.isCanceled()) {
-        QMessageBox::information(this, QStringLiteral("Azahar"),
+        QMessageBox::information(this, QStringLiteral("Romano"),
                                  tr("Successfully uninstalled '%1'.").arg(first_name));
         emit InstalledTitlesChanged();
     }
@@ -3849,7 +3849,7 @@ void GMainWindow::OnExtractBundle() {
 void GMainWindow::OnStartVideoDumping() {
     if (Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::Vulkan) {
         QMessageBox::critical(
-            this, QStringLiteral("Azahar"),
+            this, QStringLiteral("Romano"),
             tr("Video dumping is not yet supported when using the Vulkan renderer.")
 #ifdef __APPLE__
                 + QStringLiteral("\n") +
@@ -3862,7 +3862,7 @@ void GMainWindow::OnStartVideoDumping() {
 
     if (Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::Software) {
         QMessageBox::critical(
-            this, QStringLiteral("Azahar"),
+            this, QStringLiteral("Romano"),
             tr("Video dumping is not yet supported when using the Software renderer."));
         ui->action_Dump_Video->setChecked(false);
         return;
@@ -3891,7 +3891,7 @@ void GMainWindow::StartVideoDumping(const QString& path) {
         system.RegisterVideoDumper(dumper);
     } else {
         QMessageBox::critical(
-            this, QStringLiteral("Azahar"),
+            this, QStringLiteral("Romano"),
             tr("Could not start video dumping.<br>Please ensure that the video encoder is "
                "configured correctly.<br>Refer to the log for details."));
         ui->action_Dump_Video->setChecked(false);
@@ -4295,7 +4295,7 @@ void GMainWindow::OnCoreError(Core::System::ResultStatus result, std::string det
     } else if (result == Core::System::ResultStatus::ErrorShaderCacheCrash) {
         title = tr("Shader Cache Crash");
         message =
-            tr("Azahar closed unexpectedly the last time it built the Vulkan shader cache of the "
+            tr("Romano closed unexpectedly the last time it built the Vulkan shader cache of the "
                "current title. The graphics driver may have crashed on one of the cached shaders, "
                "and continuing may crash it again.<br/><br/>To reset the shader cache, "
                "right-click the application in the game list and select "
@@ -4304,12 +4304,12 @@ void GMainWindow::OnCoreError(Core::System::ResultStatus result, std::string det
         error_severity_icon = QMessageBox::Icon::Critical;
     } else if (result == Core::System::ResultStatus::ErrorSavestateBuildMismatch) {
         title = tr("Savestate version mismatch");
-        message = tr("Could not load savestate because it was created on a different Azahar "
+        message = tr("Could not load savestate because it was created on a different emulator "
                      "version:<br/>"
-                     "<b>Azahar %1</b>.<br/><br/>Please read our blog entry <a "
+                     "<b>%1</b>.<br/><br/>See the Azahar article <a "
                      "href='https://azahar-emu.org/blog/understanding-save-states/'>understanding "
                      "savestates</a> for more information.<br/><br/>To recover your progress, "
-                     "downgrade to <b>Azahar %1</b>, load this savestate and use the application's "
+                     "open the original build <b>%1</b>, load this savestate and use the application's "
                      "built-in save functionality.")
                       .arg(QString::fromStdString(details));
         error_severity_icon = QMessageBox::Icon::Critical;
@@ -4368,7 +4368,7 @@ bool GMainWindow::ConfirmClose() {
     }
 
     QMessageBox::StandardButton answer =
-        QMessageBox::question(this, QStringLiteral("Azahar"), tr("Would you like to exit now?"),
+        QMessageBox::question(this, QStringLiteral("Romano"), tr("Would you like to exit now?"),
                               QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
     return answer != QMessageBox::No;
 }
@@ -4395,7 +4395,9 @@ void GMainWindow::closeEvent(QCloseEvent* event) {
     secondary_window->close();
     multiplayer_state->Close();
     InputCommon::Shutdown();
-    BaristaAppHook::Shutdown();
+#ifdef ENABLE_BARISTA
+    Barista::Shutdown();
+#endif
     QWidget::closeEvent(event);
 }
 
@@ -4466,7 +4468,7 @@ bool GMainWindow::ConfirmChangeGame() {
     }
 
     auto answer = QMessageBox::question(
-        this, QStringLiteral("Azahar"),
+        this, QStringLiteral("Romano"),
         tr("The application is still running. Would you like to stop emulation?"),
         QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
     return answer != QMessageBox::No;
@@ -4666,17 +4668,13 @@ void GMainWindow::OnEmulatorUpdateAvailable() {
     update_prompt.setIcon(QMessageBox::Information);
     update_prompt.addButton(QMessageBox::Yes);
     update_prompt.addButton(QMessageBox::Ignore);
-    update_prompt.setText(tr("Update %1 for Azahar is available.\nWould you like to download it?")
+    update_prompt.setText(tr("Update %1 for Romano is available.\nWould you like to download it?")
                               .arg(version_string));
     update_prompt.exec();
     if (update_prompt.button(QMessageBox::Yes) == update_prompt.clickedButton()) {
-        std::string update_page_url;
-        if (ShouldCheckForPrereleaseUpdates()) {
-            update_page_url = "https://github.com/azahar-emu/azahar/releases";
-        } else {
-            update_page_url = "https://azahar-emu.org/pages/download/";
-        }
-        QDesktopServices::openUrl(QUrl(QString::fromStdString(update_page_url)));
+        QDesktopServices::openUrl(
+            QUrl(QStringLiteral("https://github.com/ProjectBarista/Romano/releases/tag/") +
+                 version_string));
     }
 }
 #endif
@@ -4698,12 +4696,12 @@ void GMainWindow::UpdateWindowTitle() {
     const QString full_name = QString::fromUtf8(Common::g_build_fullname);
 
     if (game_title.isEmpty()) {
-        setWindowTitle(QStringLiteral("Azahar %1").arg(full_name));
+        setWindowTitle(QStringLiteral("Romano %1").arg(full_name));
     } else {
-        setWindowTitle(QStringLiteral("Azahar %1 | %2").arg(full_name, game_title));
+        setWindowTitle(QStringLiteral("Romano %1 | %2").arg(full_name, game_title));
         render_window->setWindowTitle(
-            QStringLiteral("Azahar %1 | %2 | %3").arg(full_name, game_title, tr("Primary Window")));
-        secondary_window->setWindowTitle(QStringLiteral("Azahar %1 | %2 | %3")
+            QStringLiteral("Romano %1 | %2 | %3").arg(full_name, game_title, tr("Primary Window")));
+        secondary_window->setWindowTitle(QStringLiteral("Romano %1 | %2 | %3")
                                              .arg(full_name, game_title, tr("Secondary Window")));
     }
 }
@@ -4897,6 +4895,19 @@ void GMainWindow::SetCustomWindowsScrollbar() {
 #endif
 
 int LaunchQtFrontend(int argc, char* argv[]) {
+    // A version probe should work headlessly and never trigger first-run profile migration.
+    if (argc == 2 && HasCommandOutput()) {
+        const std::string_view option = argv[1];
+        if (option == "--version" || option == "-v") {
+            std::cout << "Romano " << Common::g_build_fullname << std::endl;
+            return 0;
+        }
+        if (option == "--help" || option == "-h") {
+            std::cout << fmt::format(Common::help_string, argv[0]) << std::endl;
+            return 0;
+        }
+    }
+
 #ifdef __APPLE__
     // Ensure that the linker doesn't optimize qt_swizzle.mm out of existence.
     QtSwizzle::Dummy();
@@ -4908,10 +4919,10 @@ int LaunchQtFrontend(int argc, char* argv[]) {
 #endif
 
     // Init settings params
-    QCoreApplication::setOrganizationName(QStringLiteral("Azahar Developers"));
-    QCoreApplication::setOrganizationDomain(QStringLiteral("azahar_emu.org"));
-    QCoreApplication::setApplicationName(QStringLiteral("Azahar"));
-    QGuiApplication::setDesktopFileName(QStringLiteral("org.azahar_emu.Azahar"));
+    QCoreApplication::setOrganizationName(QStringLiteral("ProjectBarista"));
+    QCoreApplication::setOrganizationDomain(QStringLiteral("projectbarista.github.io"));
+    QCoreApplication::setApplicationName(QStringLiteral("Romano"));
+    QGuiApplication::setDesktopFileName(QStringLiteral("io.github.ProjectBarista.Romano"));
 
     auto rounding_policy = GetHighDpiRoundingPolicy();
     QApplication::setHighDpiScaleFactorRoundingPolicy(rounding_policy);

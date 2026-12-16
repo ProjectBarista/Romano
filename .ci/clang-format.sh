@@ -1,36 +1,11 @@
-#!/bin/bash -ex
+#!/usr/bin/env bash
+set -euo pipefail
 
-if grep -nrI '\s$' src *.yml *.txt *.md .gitignore .gitmodules .ci* dist/*.desktop \
-                 dist/*.svg dist/*.xml; then
-    echo Trailing whitespace found, aborting
-    exit 1
-fi
+range=${COMMIT_RANGE:-origin/main...HEAD}
+git diff --check "$range" -- . ':!externals/'
+clang-format --version
 
-CLANG_FORMAT=clang-format
-$CLANG_FORMAT --version
-
-if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-    # Get list of every file modified in this pull request
-    files_to_lint="$(git diff --name-only --diff-filter=ACMRTUXB $COMMIT_RANGE | grep '^src/[^.]*[.]\(cpp\|h\)$' || true)"
-else
-    # Check everything for branch pushes
-    files_to_lint="$(find src/ -name '*.cpp' -or -name '*.h')"
-fi
-
-# Turn off tracing for this because it's too verbose
-set +x
-
-for f in $files_to_lint; do
-    d=$(diff -u "$f" <($CLANG_FORMAT "$f") || true)
-    if ! [ -z "$d" ]; then
-        echo "!!! $f not compliant to coding style, here is the fix:"
-        echo "$d"
-        fail=1
-    fi
-done
-
-set -x
-
-if [ "$fail" = 1 ]; then
-    exit 1
-fi
+# NUL delimiters preserve whitespace, quotes and newlines in filenames.
+git diff --name-only -z --diff-filter=ACMRT "$range" -- \
+    'src/*.c' 'src/*.cpp' 'src/*.h' 'src/*.hpp' | \
+    xargs -0 -r clang-format --dry-run --Werror --

@@ -8,7 +8,9 @@
 #include "common/microprofile.h"
 #include "common/settings.h"
 #include "core/core.h"
-#include "core/frontend/barista/barista_app_hook.h"
+#ifdef ENABLE_BARISTA
+#include "core/frontend/barista/gamepad.h"
+#endif
 #include "core/frontend/emu_window.h"
 #include "video_core/gpu.h"
 #include "video_core/pica/pica_core.h"
@@ -1176,12 +1178,12 @@ void RendererVulkan::SwapBuffers() {
 }
 
 void RendererVulkan::RenderBaristaFrame() {
-#if defined(__linux__) || defined(BOOST_OS_LINUX)
-    if (!BaristaAppHook::WantsFrame()) {
+#ifdef ENABLE_BARISTA
+    if (!Barista::WantsFrame()) {
         return;
     }
 
-    const Layout::FramebufferLayout layout{BaristaAppHook::GetLayout()};
+    const Layout::FramebufferLayout layout{Barista::GetLayout()};
     const u32 width = layout.width;
     const u32 height = layout.height;
     const vk::Device device = instance.GetDevice();
@@ -1257,6 +1259,7 @@ void RendererVulkan::RenderBaristaFrame() {
     scheduler.Finish();
 
     const bool rgba = main_present_window.GetSurfaceFormat() == vk::Format::eR8G8B8A8Unorm;
+    vmaInvalidateAllocation(instance.GetAllocator(), allocation, 0, VK_WHOLE_SIZE);
     const auto* source = static_cast<const u8*>(mapped_info.pMappedData);
     std::vector<u8> rgb(static_cast<size_t>(width) * height * 3);
     for (size_t pixel = 0; pixel < static_cast<size_t>(width) * height; ++pixel) {
@@ -1266,12 +1269,12 @@ void RendererVulkan::RenderBaristaFrame() {
         rgb[dst + 1] = source[src + 1];
         rgb[dst + 2] = source[src + (rgba ? 2 : 0)];
     }
-    BaristaAppHook::SubmitFrame(std::move(rgb), width, height);
+    Barista::SubmitFrame(rgb, width, height);
 
-    vmaDestroyBuffer(instance.GetAllocator(), raw_buffer, allocation);
-    vmaDestroyImage(instance.GetAllocator(), frame.image, frame.allocation);
     device.destroyFramebuffer(frame.framebuffer);
     device.destroyImageView(frame.image_view);
+    vmaDestroyImage(instance.GetAllocator(), frame.image, frame.allocation);
+    vmaDestroyBuffer(instance.GetAllocator(), raw_buffer, allocation);
 #endif
 }
 

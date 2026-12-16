@@ -33,11 +33,23 @@ endif()
 target_link_libraries(tests PRIVATE citra_common citra_core video_core audio_core)
 target_link_libraries(tests PRIVATE ${PLATFORM_LIBRARIES} catch2 nihstro-headers Threads::Threads)
 
+if (ENABLE_QT AND ENABLE_QT_UPDATE_CHECKER)
+    target_sources(tests PRIVATE romano_release.cpp)
+    target_link_libraries(tests PRIVATE json-headers)
+endif()
+
 if (ENABLE_LIBRETRO)
     target_link_libraries(tests PRIVATE $<TARGET_OBJECTS:citra_libretro_common>)
 endif()
 
 add_test(NAME tests COMMAND tests)
+
+if (ENABLE_BARISTA)
+    add_executable(barista_media_tests core/barista_media.cpp)
+    target_link_libraries(barista_media_tests PRIVATE Barista::barista)
+    add_test(NAME barista_media_tests COMMAND barista_media_tests)
+endif()
+
 if(NOT ANDROID AND (CMAKE_SYSTEM_NAME STREQUAL CMAKE_HOST_SYSTEM_NAME))
     catch_discover_tests(tests)
 endif()

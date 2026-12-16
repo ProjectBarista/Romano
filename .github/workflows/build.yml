@@ -1,14 +1,15 @@
-name: citra-build
+name: Romano desktop
 
 on:
   push:
-    branches: [ "*" ]
-    tags: [ "*" ]
+    branches: [ main ]
+    tags: [ "v*" ]
+  workflow_dispatch:
   pull_request:
-    branches: [ master ]
+    branches: [ main ]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/master')) && github.ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && github.ref || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -18,7 +19,7 @@ permissions:
 
 jobs:
   source:
-    if: ${{ !github.head_ref }}
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -52,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: ["appimage", "gcc-nopch"]
+        target: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["appimage","gcc-nopch"]' || '["appimage"]') }}
     container:
       image: opensauce04/azahar-build-environment:latest
       options: -u 1001
@@ -109,7 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: ["clang", "gcc-nopch"]
+        target: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["clang","gcc-nopch"]' || '["clang"]') }}
     container:
       image: opensauce04/azahar-build-environment:latest
       options: -u 1001
@@ -135,92 +136,9 @@ jobs:
       - name: Build
         run: ./.ci/linux.sh
 
-  macos:
-    runs-on: 'macos-26'
-    env:
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_COMPILERCHECK: content
-      CCACHE_SLOPPINESS: time_macros
-      CACHE_ENABLED: ${{ github.ref_type != 'tag' }}
-      OS: macos
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          submodules: recursive
-      - name: Set up cache
-        if: ${{ env.CACHE_ENABLED == 'true' }}
-        uses: actions/cache@v5
-        with:
-          path: ${{ env.CCACHE_DIR }}
-          key: ${{ runner.os }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-
-      - name: Install tools
-        run: brew install ccache ninja spirv-tools
-      - name: Install Conan
-        uses: conan-io/setup-conan@v1
-      - name: Build FFmpeg
-        run: conan install
-               --output-folder=$HOME/conan
-               --generator=CMakeToolchain
-               --build=missing
-               -s os.version=13.4
-               -o "*:shared=True"
-               -o "*:with_libfdk_aac=False"
-               --requires=ffmpeg/7.1.5
-               -c "ffmpeg/*:tools.build:sharedlinkflags+=['-Wl,-flat_namespace']"
-               -c "ffmpeg/*:tools.build:exelinkflags+=['-Wl,-flat_namespace']"
-      - name: Build (arm64)
-        run: BUILD_ARCH=arm64 ./.ci/macos.sh
-      - name: Build (x86_64)
-        run: BUILD_ARCH=x86_64 ./.ci/macos.sh
-      - name: Create universal app
-        run: ./.ci/macos-universal.sh
-      - name: Prepare for packing
-        run: |
-          mkdir build/bundle
-          cp -r build/x86_64/bundle build/bundle/x86_64
-          cp -r build/arm64/bundle build/bundle/arm64
-          cp -r build/universal/bundle build/bundle/universal
-      - name: Pack
-        env:
-          PACK_INDIVIDUALLY: 1
-        run: ./.ci/pack.sh
-      - name: Generate SBOM
-        if: ${{ github.ref_type == 'tag' }}
-        uses: anchore/sbom-action@v0
-        with:
-          path: build/
-          format: spdx-json
-          output-file: artifacts/macos.spdx.json
-          upload-artifact: false
-      - name: Upload
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ env.OS }}
-          path: artifacts/
-      - name: Attest artifacts
-        if: ${{ github.ref_type == 'tag' }}
-        uses: actions/attest@v4
-        with:
-          subject-path: |
-            artifacts/*.zip
-          sbom-path: artifacts/macos.spdx.json
-
   windows:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-        - target: msvc
-          os: windows-latest
-        - target: mxe
-          os: ubuntu-latest
-          container:
-            image: opensauce04/azahar-build-environment:latest
-            options: -u 1001
-    runs-on: ${{ matrix.os }}
-    container: ${{ matrix.container }}
+    # The SDK uses C++/WinRT for Barista service discovery.
+    runs-on: windows-latest
     defaults:
       run:
         shell: 'bash'
@@ -229,8 +147,9 @@ jobs:
       CCACHE_COMPILERCHECK: content
       CCACHE_SLOPPINESS: time_macros
       CACHE_ENABLED: ${{ github.ref_type != 'tag' }}
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\.vcpkg-cache
       OS: windows
-      TARGET: ${{ matrix.target }}
+      TARGET: msvc
     steps:
       - uses: actions/checkout@v6
         with:
@@ -240,18 +159,15 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ${{ runner.os }}-${{ matrix.target }}-${{ github.sha }}
+          key: ${{ runner.os }}-msvc-${{ github.sha }}
           restore-keys: |
-            ${{ runner.os }}-${{ matrix.target }}-
+            ${{ runner.os }}-msvc-
       - name: Set up MSVC
-        if: ${{ matrix.target == 'msvc' }}
         uses: azahar-emu/msvc-dev-cmd@v1
       - name: Install tools (MSVC)
-        if: ${{ matrix.target == 'msvc' }}
         run: |
           choco install ccache ninja ptime wget
       - name: Checkout vcpkg for FFmpeg 7.1.2 (MSVC)
-        if: ${{ matrix.target == 'msvc' }}
         shell: pwsh
         run: |
           cd C:\vcpkg
@@ -264,17 +180,24 @@ jobs:
           (Get-Content ports\x264\portfile.cmake) -replace 'GITLAB_URL https://code.videolan.org/', 'GITLAB_URL https://code.videolan.org' | Set-Content ports\x264\portfile.cmake
           # =====================================================
           .\bootstrap-vcpkg.bat -disableMetrics
+      - name: Restore vcpkg binary packages
+        uses: actions/cache@v5
+        with:
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: romano-vcpkg-x64-5087d22-dav1d-74f5ea4-${{ hashFiles('.github/workflows/build.yml') }}
+          restore-keys: romano-vcpkg-x64-5087d22-dav1d-74f5ea4-
+      - name: Prepare vcpkg binary cache
+        shell: pwsh
+        run: New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE
       - name: Build FFmpeg (MSVC)
-        if: ${{ matrix.target == 'msvc' }}
         run: vcpkg install
           ffmpeg[avcodec,avfilter,avformat,swresample,aom,dav1d,mp3lame,opus,snappy,soxr,theora,vorbis,vpx,vulkan,x264,x265]:x64-windows-release
       - name: Install vulkan-sdk (MSVC)
-        if: ${{ matrix.target == 'msvc' }}
         run: |
           wget https://sdk.lunarg.com/sdk/download/1.4.304.1/windows/VulkanSDK-1.4.304.1-Installer.exe -O D:/a/_temp/vulkan.exe
           D:/a/_temp/vulkan.exe --accept-licenses --default-answer --confirm-command install
       - name: Install NSIS (MSVC)
-        if: ${{ github.ref_type == 'tag' && matrix.target == 'msvc' }}
+        if: ${{ github.ref_type == 'tag' }}
         run: |
           wget https://download.sourceforge.net/project/nsis/NSIS%203/3.11/nsis-3.11-setup.exe -O D:/a/_temp/nsis-setup.exe
           ptime D:/a/_temp/nsis-setup.exe /S
@@ -282,27 +205,15 @@ jobs:
       - name: Disable line ending translation
         run: git config --global core.autocrlf input
       - name: Build (MSVC)
-        if: ${{ matrix.target == 'msvc' }}
         run: ./.ci/win-msvc.sh
-      - name: Build (MXE)
-        if: ${{ matrix.target == 'mxe' }}
-        run: ./.ci/win-mxe.sh
       - name: Generate installer (MSVC)
-        if: ${{ github.ref_type == 'tag' && matrix.target == 'msvc' }}
+        if: ${{ github.ref_type == 'tag' }}
         run: |
           cd src\installer
-          "C:\Program Files (x86)\NSIS\makensis.exe" /DPRODUCT_VARIANT=${{ matrix.target }} /DPRODUCT_VERSION=${{ github.ref_name }} citra.nsi
+          "C:\Program Files (x86)\NSIS\makensis.exe" /DPRODUCT_VARIANT=msvc /DPRODUCT_VERSION=${{ github.ref_name }} citra.nsi
           mkdir ..\..\artifacts 2> NUL
           move /y *.exe ..\..\artifacts\
         shell: cmd
-      - name: Generate installer (MXE)
-        if: ${{ github.ref_type == 'tag' && matrix.target == 'mxe' }}
-        run: |
-          export PATH="/opt/mxe/usr/bin:${PATH}" # TODO: Why do we have to do this if it's in the image?
-          cd src/installer
-          x86_64-w64-mingw32.shared-makensis -DPRODUCT_VARIANT=${{ matrix.target }} -DPRODUCT_VERSION=${{ github.ref_name }} citra.nsi
-          mkdir -p ../../artifacts
-          mv ./*.exe ../../artifacts/
       - name: Pack
         run: ./.ci/pack.sh
       - name: Generate SBOM
@@ -311,7 +222,7 @@ jobs:
         with:
           path: build/
           format: spdx-json
-          output-file: artifacts/windows-${{ matrix.target }}.spdx.json
+          output-file: artifacts/windows-msvc.spdx.json
           upload-artifact: false
       - name: Upload
         uses: actions/upload-artifact@v7
@@ -325,9 +236,10 @@ jobs:
           subject-path: |
             artifacts/*.zip
             artifacts/*.exe
-          sbom-path: artifacts/windows-${{ matrix.target }}.spdx.json
+          sbom-path: artifacts/windows-msvc.spdx.json
 
   android:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -410,6 +322,7 @@ jobs:
           sbom-path: src/android/app/artifacts/android-${{ matrix.target }}.spdx.json
 
   docker:
+    if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:

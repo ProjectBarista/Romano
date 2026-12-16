@@ -105,7 +105,7 @@ struct Values {
 
 #ifdef ENABLE_DISCORD_RPC
     // Discord RPC
-    Settings::Setting<bool> enable_discord_presence{true, Settings::Keys::enable_discord_presence};
+    Settings::Setting<bool> enable_discord_presence{false, Settings::Keys::enable_discord_presence};
 #endif
 
     // Game List

@@ -1,10 +1,10 @@
 // Copyright 2026 Azahar Emulator Project
 // Licensed under GPLv2 or any later version
-// Refer to the license.txt file included.
+// Refer to the misc/licenses/gplv2.txt file included.
 
 #include "citra_qt/configuration/configure_barista.h"
 #include "common/settings.h"
-#include "core/frontend/barista/barista_app_hook.h"
+#include "core/frontend/barista/gamepad.h"
 #include "ui_configure_barista.h"
 
 #include <QFileDialog>
@@ -15,6 +15,13 @@ ConfigureBarista::ConfigureBarista(QWidget* parent)
     : QWidget(parent), ui(std::make_unique<Ui::ConfigureBarista>()),
       status_timer(std::make_unique<QTimer>(this)) {
     ui->setupUi(this);
+#ifdef _WIN32
+    // libbarista discovers the installed Windows service and authenticates locally.
+    ui->label_socket->hide();
+    ui->edit_socket_path->hide();
+    ui->button_browse_socket->hide();
+    ui->button_reset_socket->hide();
+#endif
 
     connect(ui->button_browse_socket, &QPushButton::clicked, this,
             &ConfigureBarista::OnBrowseSocket);
@@ -27,6 +34,9 @@ ConfigureBarista::ConfigureBarista(QWidget* parent)
     connect(status_timer.get(), &QTimer::timeout, this, &ConfigureBarista::OnUpdateStatus);
     status_timer->start(500);
 
+    connect(ui->checkbox_enabled, &QCheckBox::toggled, this, &ConfigureBarista::UpdateStatus);
+    ui->label_status_conn->setTextFormat(Qt::PlainText);
+    ui->label_status_sock->setTextFormat(Qt::PlainText);
     SetConfiguration();
 }
 
@@ -52,7 +62,7 @@ void ConfigureBarista::ApplyConfiguration() {
     Settings::values.barista_screen_mode.SetValue(
         static_cast<Settings::BaristaScreenMode>(ui->combo_screen_mode->currentIndex()));
 
-    BaristaAppHook::Reconfigure(Settings::values.barista_socket_path.GetValue(),
+    Barista::Reconfigure(Settings::values.barista_socket_path.GetValue(),
                                 Settings::values.barista_enabled.GetValue());
 }
 
@@ -88,7 +98,9 @@ void ConfigureBarista::OnResetSocket() {
 
 void ConfigureBarista::OnReconnect() {
     ApplyConfiguration();
-    BaristaAppHook::Reconnect();
+    if (ui->checkbox_enabled->isChecked()) {
+        Barista::Reconnect();
+    }
     UpdateStatus();
 }
 
@@ -134,89 +146,61 @@ void ConfigureBarista::UpdateModeDescription(int index) {
 }
 
 void ConfigureBarista::UpdateStatus() {
-    const auto status = BaristaAppHook::GetStatus();
-    const bool is_enabled = ui->checkbox_enabled->isChecked();
-    const QString currentPathText = ui->edit_socket_path->text().trimmed();
-    const QString effectivePath = currentPathText.isEmpty()
-                                      ? QString::fromStdString(status.effectiveSocketPath)
-                                      : currentPathText;
-
-    if (!is_enabled) {
+    const bool enabled = ui->checkbox_enabled->isChecked();
+    ui->button_reconnect->setEnabled(enabled);
+    const auto status = Barista::GetStatus();
+#ifdef _WIN32
+    ui->label_status_sock->setText(tr("Local Windows service"));
+#else
+    QString path = ui->edit_socket_path->text().trimmed();
+    if (path.isEmpty()) {
+        path = QString::fromStdString(status.endpoint);
+    }
+    if (path.isEmpty()) {
+        ui->label_status_sock->setText(tr("Automatic discovery"));
+    } else if (status.endpoint_available && path == QString::fromStdString(status.endpoint)) {
+        ui->label_status_sock->setText(path);
+    } else {
+        ui->label_status_sock->setText(tr("%1 (socket unavailable)").arg(path));
+    }
+#endif
+    if (!enabled) {
         ui->label_status_conn->setText(tr("Disabled"));
-        ui->label_status_conn->setStyleSheet(QStringLiteral("color: gray; font-weight: bold;"));
-        ui->label_status_sock->setText(effectivePath.isEmpty() ? tr("(Not configured)") : effectivePath);
-        ui->label_status_stream->setText(tr("Inactive (disabled)"));
+        ui->label_status_conn->setStyleSheet({});
+        ui->label_status_stream->setText(tr("Inactive"));
         ui->label_status_input->setText(tr("Disabled"));
         ui->label_status_stats->setText(QStringLiteral("-"));
-    } else if (status.connected) {
-        ui->label_status_conn->setText(tr("Connected to Barista daemon"));
-        ui->label_status_conn->setStyleSheet(QStringLiteral("color: green; font-weight: bold;"));
-        ui->label_status_sock->setText(tr("%1 (Connected)").arg(QString::fromStdString(status.effectiveSocketPath)));
-
-        if (status.gameActive) {
-            ui->label_status_stream->setText(
-                tr("Active (streaming game video and audio to GamePad)"));
-        } else {
-            ui->label_status_stream->setText(tr("Idle (displaying logo on GamePad)"));
-        }
-
-        if (status.lastInputMsAgo >= 0 && status.lastInputMsAgo < 2000) {
-            ui->label_status_input->setText(
-                tr("Active (reports received: %1, last report: %2 ms ago)")
-                    .arg(status.inputReportsReceived)
-                    .arg(status.lastInputMsAgo));
-        } else if (status.inputReportsReceived > 0) {
-            ui->label_status_input->setText(
-                tr("Idle (reports received: %1, last report: %2 ms ago)")
-                    .arg(status.inputReportsReceived)
-                    .arg(status.lastInputMsAgo));
-        } else {
-            ui->label_status_input->setText(tr("Waiting for GamePad reports..."));
-        }
-
-        ui->label_status_stats->setText(
-            tr("Frames sent: %1 | Audio chunks: %2 | Input reports: %3")
-                .arg(status.framesSent)
-                .arg(status.audioChunksSent)
-                .arg(status.inputReportsReceived));
-    } else {
-        if (!status.rejectionReason.empty()) {
-            ui->label_status_conn->setText(
-                tr("Connection rejected: %1").arg(QString::fromStdString(status.rejectionReason)));
-            ui->label_status_conn->setStyleSheet(QStringLiteral("color: red; font-weight: bold;"));
-        } else if (!status.lockHolder.empty()) {
-            ui->label_status_conn->setText(
-                tr("Socket busy (%1)").arg(QString::fromStdString(status.lockHolder)));
-            ui->label_status_conn->setStyleSheet(QStringLiteral("color: orange; font-weight: bold;"));
-        } else {
-            ui->label_status_conn->setText(tr("Disconnected (waiting for Barista daemon)"));
-            ui->label_status_conn->setStyleSheet(QStringLiteral("color: red; font-weight: bold;"));
-        }
-
-        const bool fileExists = !effectivePath.isEmpty() && QFileInfo::exists(effectivePath);
-        if (effectivePath.isEmpty()) {
-            ui->label_status_sock->setText(tr("(Not configured)"));
-        } else if (fileExists) {
-            ui->label_status_sock->setText(
-                tr("%1 (Socket found, waiting for daemon)").arg(effectivePath));
-        } else {
-            ui->label_status_sock->setText(tr("%1 (Socket file not found)").arg(effectivePath));
-        }
-
-        if (!status.rejectionReason.empty() || !status.lockHolder.empty()) {
-            const auto reason = !status.rejectionReason.empty()
-                                    ? QString::fromStdString(status.rejectionReason)
-                                    : QString::fromStdString(status.lockHolder);
-            ui->label_status_stream->setText(tr("Blocked (%1)").arg(reason));
-        } else {
-            ui->label_status_stream->setText(tr("Inactive"));
-        }
-
-        ui->label_status_input->setText(tr("No GamePad connection"));
-        ui->label_status_stats->setText(
-            tr("Frames sent: %1 | Audio chunks: %2 | Input reports: %3")
-                .arg(status.framesSent)
-                .arg(status.audioChunksSent)
-                .arg(status.inputReportsReceived));
+        return;
     }
+    if (status.connected) {
+        ui->label_status_conn->setText(tr("Connected to Barista"));
+        ui->label_status_conn->setStyleSheet(QStringLiteral("color: green; font-weight: bold;"));
+        ui->label_status_stream->setText(status.game_active ? tr("Streaming game video and audio")
+                                                          : tr("Idle (showing the Romano logo)"));
+        if (status.last_input_ms_ago < 0) {
+            ui->label_status_input->setText(tr("Waiting for GamePad reports"));
+        } else if (status.last_input_ms_ago < 500) {
+            ui->label_status_input->setText(tr("Active (last report %1 ms ago)").arg(status.last_input_ms_ago));
+        } else {
+            ui->label_status_input->setText(tr("Idle (last report %1 ms ago)").arg(status.last_input_ms_ago));
+        }
+    } else {
+        if (!status.rejection_reason.empty()) {
+            ui->label_status_conn->setText(
+                tr("Connection error (%1)").arg(QString::fromStdString(status.rejection_reason)));
+        } else if (!status.lock_holder.empty()) {
+            ui->label_status_conn->setText(
+                tr("Barista is busy (%1)").arg(QString::fromStdString(status.lock_holder)));
+        } else {
+            ui->label_status_conn->setText(tr("Waiting for Barista"));
+        }
+        ui->label_status_conn->setStyleSheet(QStringLiteral("color: orange; font-weight: bold;"));
+        ui->label_status_stream->setText(tr("Inactive"));
+        ui->label_status_input->setText(tr("No GamePad connection"));
+    }
+    ui->label_status_stats->setText(
+        tr("Frames sent: %1 | Audio chunks: %2 | Input reports: %3")
+            .arg(status.frames_sent)
+            .arg(status.audio_chunks_sent)
+            .arg(status.input_reports));
 }

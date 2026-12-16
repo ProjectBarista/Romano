@@ -948,6 +948,8 @@ void SetUserPath(const std::string& path) {
 
         if (!FileUtil::IsDirectory(user_path)) {
             user_path = AppDataRoamingDirectory() + DIR_SEP EMU_DATA_DIR DIR_SEP;
+            g_paths.emplace(UserPath::LegacyAzaharUserDir,
+                            AppDataRoamingDirectory() + DIR_SEP LEGACY_AZAHAR_DATA_DIR DIR_SEP);
             legacy_citra_user_path =
                 AppDataRoamingDirectory() + DIR_SEP LEGACY_CITRA_DATA_DIR DIR_SEP;
             legacy_lime3ds_user_path =
@@ -974,6 +976,10 @@ void SetUserPath(const std::string& path) {
         } else {
             std::string data_dir = GetUserDirectory("XDG_DATA_HOME") + DIR_SEP EMU_DATA_DIR DIR_SEP;
 
+            std::string legacy_azahar_data_dir =
+                GetUserDirectory("XDG_DATA_HOME") + DIR_SEP LEGACY_AZAHAR_DATA_DIR DIR_SEP;
+            std::string legacy_azahar_config_dir =
+                GetUserDirectory("XDG_CONFIG_HOME") + DIR_SEP LEGACY_AZAHAR_DATA_DIR DIR_SEP;
             std::string legacy_citra_data_dir =
                 GetUserDirectory("XDG_DATA_HOME") + DIR_SEP LEGACY_CITRA_DATA_DIR DIR_SEP;
             std::string legacy_lime3ds_data_dir =
@@ -1002,6 +1008,9 @@ void SetUserPath(const std::string& path) {
             if (!FileUtil::Exists(data_dir) && !FileUtil::Exists(config_dir) &&
                 !FileUtil::Exists(cache_dir)) {
                 data_dir = GetHomeDirectory() + DIR_SEP EMU_APPLE_DATA_DIR DIR_SEP;
+                legacy_azahar_data_dir =
+                    GetHomeDirectory() + DIR_SEP LEGACY_AZAHAR_APPLE_DATA_DIR DIR_SEP;
+                legacy_azahar_config_dir.clear();
                 legacy_citra_data_dir =
                     GetHomeDirectory() + DIR_SEP LEGACY_CITRA_APPLE_DATA_DIR DIR_SEP;
                 legacy_lime3ds_data_dir =
@@ -1012,6 +1021,8 @@ void SetUserPath(const std::string& path) {
 #endif
 
             user_path = data_dir;
+            g_paths.emplace(UserPath::LegacyAzaharUserDir, legacy_azahar_data_dir);
+            g_paths.emplace(UserPath::LegacyAzaharConfigDir, legacy_azahar_config_dir);
             legacy_citra_user_path = legacy_citra_data_dir;
             legacy_lime3ds_user_path = legacy_lime3ds_data_dir;
             g_paths.emplace(UserPath::ConfigDir, config_dir);

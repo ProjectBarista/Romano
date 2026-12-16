@@ -1,16 +1,14 @@
-- [ ] I have read the [Azahar AI Policy document](https://github.com/azahar-emu/azahar/blob/master/AI-POLICY.md) (updated 1st of December 2026) and have disclosed any use of AI if applicable under those terms.
----------
+## Change
 
----
-<!--
-If you are contributing to Azahar for the first time please
-keep the block of text between `---` and write your 
-PR description below it. Do not write anything inside 
-or change this block of text!
+What problem does this solve, and how does the change work?
 
-If you are a recurrent contributor, remove this entire
-block of text and proceed as normal.
--->
+## Testing
 
-![Ignore Until Your PR has been created!](../blob/master/.github/ignore_unless_human.png?raw=true)
----
+What did you run and what happened? Include your platform and any gaps in testing. For CPU, GPU or system library changes, include relevant test results and compare expected and observed behavior.
+
+## AI assistance
+
+If AI generated a substantial part of the code, identify those parts and describe how you tested them. Otherwise you can omit this section.
+
+<!-- Review and understand the full diff. You are responsible for what you submit. -->
+[Contribution guidelines](https://github.com/ProjectBarista/Romano/blob/main/CONTRIBUTING.md) | [AI policy](https://github.com/ProjectBarista/Romano/blob/main/AI-POLICY.md)

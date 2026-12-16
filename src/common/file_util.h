@@ -64,6 +64,8 @@ enum class UserPath {
     LegacyLime3DSCacheDir,
     LegacyLime3DSConfigDir,
     LegacyLime3DSUserDir,
+    LegacyAzaharConfigDir,
+    LegacyAzaharUserDir,
     LoadDir,
     LogDir,
     NANDDir,

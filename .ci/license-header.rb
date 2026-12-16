@@ -1,94 +1,60 @@
-#!/usr/bin/ruby
+#!/usr/bin/env ruby
 # frozen_string_literal: true
 
 # Copyright 2024-2026 Citra Emulator Project / Azahar Emulator Project
+# Copyright 2026 ProjectBarista contributors
 # Licensed under GPLv3 or any later version
 # Refer to the LICENSE.txt file included.
 
-YEARS_PLACEHOLDER = 'YEARS_PLACEHOLDER'
-
-license_header_template = <<~EOF
-      // Copyright #{YEARS_PLACEHOLDER} Citra Emulator Project / Azahar Emulator Project
-      // Licensed under GPLv3 or any later version
-      // Refer to the LICENSE.txt file included.
-      EOF
-
-def build_license_regex(template, placeholder)
-   escaped_template = Regexp.escape(template)
-   escaped_placeholder = Regexp.escape(placeholder)
-   year_range_pattern = '(\d{4})(?:-(\d{4}))?'
-   pattern = escaped_template.sub(escaped_placeholder, year_range_pattern)
-   Regexp.new('\A' + pattern)
+def git(*args)
+  result = IO.popen(['git', *args], &:read)
+  abort 'Could not inspect the pull request diff' unless $?.success?
+  result
 end
 
-license_header_regex = build_license_regex(license_header_template, YEARS_PLACEHOLDER)
-
-print 'Getting branch changes...'
-branch_name = `git rev-parse --abbrev-ref HEAD`.chomp
-branch_commits = `git log #{branch_name} --not master --pretty=format:"%h"`.split("\n")
-branch_commit_range = "#{branch_commits[-1]}^..#{branch_commits[0]}"
-branch_changed_files = `git diff-tree --no-commit-id --name-only #{branch_commit_range} -r`.split("\n")
-puts 'done'
-
-print 'Getting HEAD commit year...'
-head_year = `git log -1 --format=%cd --date=format:%Y`.chomp.to_i
-puts "done (#{head_year})"
-
-print 'Checking files...'
-missing_header_files = []
-stale_year_files = []
-branch_changed_files.each do |file_name|
-   next unless file_name.end_with?('.cpp', '.cpp.in', '.frag', '.h', '.h.in', '.inc', '.kt', '.kts', '.m', '.mm', '.vert')
-   next unless File.file?(file_name)
-
-   file_content = File.read(file_name, mode: 'r:bom|utf-8')
-   match = license_header_regex.match(file_content)
-
-   if match.nil?
-      missing_header_files.push(file_name)
-      next
-   end
-
-   start_year = match[1].to_i
-   end_year = (match[2] || match[1]).to_i
-   unless (start_year..end_year).cover?(head_year)
-      stale_year_files.push(file_name)
-   end
-end
-puts 'done'
-
-if missing_header_files.empty? && stale_year_files.empty?
-   puts "\nAll changed files have correct headers"
-   exit 0
+def header(revision, path)
+  git('show', "#{revision}:#{path}").delete_prefix("\uFEFF").lines.first(15).map(&:strip)
 end
 
-unless missing_header_files.empty?
-   puts <<-EOF
-
-The following #{missing_header_files.length} files are missing a correct license header:
-#{missing_header_files.join("\n")}
-
-The following license header should be added to the start of all offending files (with a year or year range covering #{head_year}):
-=== BEGIN ===
-#{license_header_template.sub(YEARS_PLACEHOLDER, head_year.to_s)}
-===  END  ===
-   EOF
+def owners(lines)
+  lines.filter_map { |line| line[%r{^// Copyright (?:\(C\) )?\d{4}(?:-\d{4})? (.+)$}, 1] }
 end
 
-unless stale_year_files.empty?
-   puts <<-EOF
+def valid_license?(lines)
+  return true if lines.include?('// SPDX-License-Identifier: GPL-3.0-or-later')
 
-The following #{stale_year_files.length} files have a license header whose year range does not cover #{head_year}:
-#{stale_year_files.join("\n")}
-
-Please update the copyright year range in these files to include #{head_year}.
-   EOF
+  [2, 3].any? do |version|
+    file = version == 3 ? 'LICENSE.txt' : 'misc/licenses/gplv2.txt'
+    lines.include?("// Licensed under GPLv#{version} or any later version") &&
+      lines.include?("// Refer to the #{file} file included.")
+  end
 end
 
-puts <<-EOF
+base, head = ENV.fetch('COMMIT_RANGE', 'origin/main...HEAD').split('...', 2)
+abort 'Expected base...head commit range' unless base && head
+base = git('merge-base', base, head).strip
+changes = git('diff', '--name-status', '-z', '--diff-filter=ACMR', '-M', base, head, '--', 'src').split("\0")
+errors = []
+until changes.empty?
+  status = changes.shift
+  previous = changes.shift
+  path = status.start_with?('R', 'C') ? changes.shift : previous
+  next unless path.end_with?('.c', '.cpp', '.cpp.in', '.frag', '.h', '.hpp', '.h.in',
+                             '.inc', '.kt', '.kts', '.m', '.mm', '.vert')
 
-If some of the code in this PR is not being contributed by the original author, the files which have been exclusively changed by that code can be ignored.
-If this happens, this PR requirement can be bypassed once all other files are addressed.
-EOF
+  current = header(head, path)
+  if status != 'A'
+    original = header(base, previous)
+    # Preserve inherited notices, including upstream files with different licenses.
+    next if current.first(3) == original.first(3)
+    missing = owners(original).reject { |owner| owners(current).any? { |line| line.include?(owner) } }
+    errors << "#{path} dropped attribution to #{missing.join(', ')}" unless missing.empty?
+  end
+  errors << "#{path} needs a copyright notice and license" if owners(current).empty? || !valid_license?(current)
+end
 
-exit 1
+unless errors.empty?
+  warn errors.join("\n")
+  abort 'For new Romano code use GPL-3.0-or-later and credit the actual copyright holder.'
+end
+puts 'Romano license headers passed.'

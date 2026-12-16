@@ -6,7 +6,9 @@
 #include "common/microprofile.h"
 #include "common/settings.h"
 #include "core/core.h"
-#include "core/frontend/barista/barista_app_hook.h"
+#ifdef ENABLE_BARISTA
+#include "core/frontend/barista/gamepad.h"
+#endif
 #include "core/frontend/emu_window.h"
 #include "core/frontend/framebuffer_layout.h"
 #include "core/memory.h"
@@ -208,12 +210,12 @@ void RendererOpenGL::RenderScreenshot() {
 }
 
 void RendererOpenGL::RenderBaristaFrame() {
-#if defined(__linux__) || defined(BOOST_OS_LINUX)
-    if (!BaristaAppHook::WantsFrame()) {
+#ifdef ENABLE_BARISTA
+    if (!Barista::WantsFrame()) {
         return;
     }
 
-    const auto layout = BaristaAppHook::GetLayout();
+    const auto layout = Barista::GetLayout();
     const u32 width = layout.width;
     const u32 height = layout.height;
 
@@ -239,14 +241,17 @@ void RendererOpenGL::RenderBaristaFrame() {
     DrawScreens(layout, true);
 
     std::vector<u8> rgb(width * height * 3);
+    GLint pack_alignment;
+    glGetIntegerv(GL_PACK_ALIGNMENT, &pack_alignment);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, rgb.data());
+    glPixelStorei(GL_PACK_ALIGNMENT, pack_alignment);
 
     state.draw.read_framebuffer = old_read_fb;
     state.draw.draw_framebuffer = old_draw_fb;
     state.Apply();
 
-    BaristaAppHook::SubmitFrame(std::move(rgb), width, height);
+    Barista::SubmitFrame(rgb, width, height);
 #endif
 }
 

@@ -13,7 +13,9 @@
 #include "common/settings.h"
 #include "core/core.h"
 #include "core/dumping/backend.h"
-#include "core/frontend/barista/barista_app_hook.h"
+#ifdef ENABLE_BARISTA
+#include "core/frontend/barista/gamepad.h"
+#endif
 
 namespace AudioCore {
 
@@ -118,6 +120,9 @@ void DspInterface::MixCsnd(std::span<std::array<s16, 2>> samples) {
 }
 
 void DspInterface::PushSamples(std::span<const std::array<s16, 2>> samples) {
+#ifdef ENABLE_BARISTA
+    Barista::SubmitAudio(samples);
+#endif
     if (!sink) {
         return;
     }
@@ -127,13 +132,6 @@ void DspInterface::PushSamples(std::span<const std::array<s16, 2>> samples) {
     } else {
         fifo.Push(samples.data(), samples.size());
     }
-
-#if defined(__linux__) || defined(BOOST_OS_LINUX)
-    if (BaristaAppHook::IsConnected()) {
-        BaristaAppHook::SubmitAudio(
-            {reinterpret_cast<const s16*>(samples.data()), samples.size() * 2}, 2);
-    }
-#endif
 
     auto video_dumper = system.GetVideoDumper();
     if (video_dumper && video_dumper->IsDumping()) {

@@ -12,7 +12,9 @@
 #include "common/logging/log.h"
 #include "core/3ds.h"
 #include "core/core.h"
-#include "core/frontend/barista/barista_app_hook.h"
+#ifdef ENABLE_BARISTA
+#include "core/frontend/barista/gamepad.h"
+#endif
 #include "core/hle/ipc_helpers.h"
 #include "core/hle/kernel/event.h"
 #include "core/hle/kernel/handle_table.h"
@@ -218,26 +220,27 @@ void Module::UpdatePadCallback(std::uintptr_t user_data, s64 cycles_late) {
         state.debug.Assign(buttons[Debug - BUTTON_HID_BEGIN]->GetStatus());
         state.gpio14.Assign(buttons[Gpio14 - BUTTON_HID_BEGIN]->GetStatus());
 
-        std::array<u8, 128> barista_report{};
-        const bool has_barista_input = Settings::values.barista_enable_input.GetValue() &&
-                                       BaristaAppHook::ReadInput(barista_report);
+#ifdef ENABLE_BARISTA
+        Barista::Input barista_report{};
+        const bool has_barista_input = Barista::ReadInput(barista_report);
         if (has_barista_input) {
-            const auto pressed = [&barista_report](BaristaAppHook::Button button) {
-                return BaristaAppHook::IsButtonPressed(barista_report, button);
+            const auto pressed = [&barista_report](Barista::Button button) {
+                return barista_report.ButtonPressed(button);
             };
-            if (pressed(BaristaAppHook::Button::A)) state.a.Assign(1);
-            if (pressed(BaristaAppHook::Button::B)) state.b.Assign(1);
-            if (pressed(BaristaAppHook::Button::X)) state.x.Assign(1);
-            if (pressed(BaristaAppHook::Button::Y)) state.y.Assign(1);
-            if (pressed(BaristaAppHook::Button::Right)) state.right.Assign(1);
-            if (pressed(BaristaAppHook::Button::Left)) state.left.Assign(1);
-            if (pressed(BaristaAppHook::Button::Up)) state.up.Assign(1);
-            if (pressed(BaristaAppHook::Button::Down)) state.down.Assign(1);
-            if (pressed(BaristaAppHook::Button::L)) state.l.Assign(1);
-            if (pressed(BaristaAppHook::Button::R)) state.r.Assign(1);
-            if (pressed(BaristaAppHook::Button::Start)) state.start.Assign(1);
-            if (pressed(BaristaAppHook::Button::Select)) state.select.Assign(1);
+            if (pressed(Barista::Button::A)) state.a.Assign(1);
+            if (pressed(Barista::Button::B)) state.b.Assign(1);
+            if (pressed(Barista::Button::X)) state.x.Assign(1);
+            if (pressed(Barista::Button::Y)) state.y.Assign(1);
+            if (pressed(Barista::Button::Right)) state.right.Assign(1);
+            if (pressed(Barista::Button::Left)) state.left.Assign(1);
+            if (pressed(Barista::Button::Up)) state.up.Assign(1);
+            if (pressed(Barista::Button::Down)) state.down.Assign(1);
+            if (pressed(Barista::Button::L)) state.l.Assign(1);
+            if (pressed(Barista::Button::R)) state.r.Assign(1);
+            if (pressed(Barista::Button::Start)) state.start.Assign(1);
+            if (pressed(Barista::Button::Select)) state.select.Assign(1);
         }
+#endif
         const InputOverride input = GetInputOverride();
         state.hex |= input.buttons;
 
@@ -245,13 +248,15 @@ void Module::UpdatePadCallback(std::uintptr_t user_data, s64 cycles_late) {
         float circle_pad_x_f, circle_pad_y_f;
         std::tie(circle_pad_x_f, circle_pad_y_f) = circle_pad->GetStatus();
 
+#ifdef ENABLE_BARISTA
         if (has_barista_input) {
-            auto [bx, by] = BaristaAppHook::DecodeStick(barista_report, false);
+            auto [bx, by] = barista_report.circle_pad;
             if (std::abs(bx) > 0.05f || std::abs(by) > 0.05f) {
                 circle_pad_x_f = bx;
                 circle_pad_y_f = by;
             }
         }
+#endif
 
         // xperia64: 0x9A seems to be the calibrated limit of the circle pad
         // Verified by using Input Redirector with very large-value digital inputs
@@ -327,9 +332,11 @@ void Module::UpdatePadCallback(std::uintptr_t user_data, s64 cycles_late) {
         if (!pressed && controller_touch_device) {
             std::tie(x, y, pressed) = controller_touch_device->GetStatus();
         }
+#ifdef ENABLE_BARISTA
         if (!pressed && has_barista_input) {
-            pressed = BaristaAppHook::DecodeTouch(barista_report, x, y);
+            pressed = Barista::MapTouch(barista_report, x, y);
         }
+#endif
         touch_entry.x = static_cast<u16>(x * Core::kScreenBottomWidth);
         touch_entry.y = static_cast<u16>(y * Core::kScreenBottomHeight);
         if (!pressed && input.touch_pressed) {
@@ -396,15 +403,13 @@ void Module::UpdateAccelerometerCallback(std::uintptr_t user_data, s64 cycles_la
         Common::Vec3<float> accel;
         std::tie(accel, std::ignore) = motion_device->GetStatus();
         accel *= accelerometer_coef;
-        std::array<u8, 128> barista_report{};
-        const bool has_barista_input = Settings::values.barista_enable_input.GetValue() &&
-                                       BaristaAppHook::ReadInput(barista_report);
+#ifdef ENABLE_BARISTA
+        Barista::Input barista_report{};
+        const bool has_barista_input = Barista::ReadInput(barista_report);
         if (has_barista_input) {
-            auto [baccel, bgyro] = BaristaAppHook::DecodeMotion(barista_report);
-            if (baccel.x != 0.0f || baccel.y != 0.0f || baccel.z != 0.0f) {
-                accel = baccel * accelerometer_coef;
-            }
+            accel = barista_report.acceleration * accelerometer_coef;
         }
+#endif
         // TODO(wwylele): do a time stretch like the one in UpdateGyroscopeCallback
         // The time stretch formula should be like
         // stretched_vector = (raw_vector - gravity) * stretch_ratio + gravity
@@ -456,15 +461,13 @@ void Module::UpdateGyroscopeCallback(std::uintptr_t user_data, s64 cycles_late) 
     } else {
         Common::Vec3<float> gyro;
         std::tie(std::ignore, gyro) = motion_device->GetStatus();
-        std::array<u8, 128> barista_report{};
-        const bool has_barista_input = Settings::values.barista_enable_input.GetValue() &&
-                                       BaristaAppHook::ReadInput(barista_report);
+#ifdef ENABLE_BARISTA
+        Barista::Input barista_report{};
+        const bool has_barista_input = Barista::ReadInput(barista_report);
         if (has_barista_input) {
-            auto [baccel, bgyro] = BaristaAppHook::DecodeMotion(barista_report);
-            if (bgyro.x != 0.0f || bgyro.y != 0.0f || bgyro.z != 0.0f) {
-                gyro = bgyro;
-            }
+            gyro = barista_report.gyro;
         }
+#endif
         double stretch = system.perf_stats->GetLastFrameTimeScale();
         gyro *= gyroscope_coef * static_cast<float>(stretch);
         gyroscope_entry.x = static_cast<s16>(gyro.x);

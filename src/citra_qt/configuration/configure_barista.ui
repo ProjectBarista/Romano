@@ -27,7 +27,7 @@
       <item>
        <widget class="QCheckBox" name="checkbox_input">
         <property name="text">
-         <string>Enable GamePad controller &amp; touchscreen input</string>
+         <string>Enable GamePad buttons, sticks, touch and motion</string>
         </property>
        </widget>
       </item>
@@ -145,7 +145,7 @@
         <item row="1" column="0">
          <widget class="QLabel" name="label_sock_title">
           <property name="text">
-           <string>Socket file:</string>
+           <string>Endpoint:</string>
           </property>
          </widget>
         </item>
@@ -237,7 +237,7 @@
    <item>
     <widget class="QLabel" name="label_info">
      <property name="text">
-      <string>Barista is a Wii U GamePad client and server daemon for Linux.&lt;br&gt;Download Barista and learn more at &lt;a href=&quot;https://github.com/Kaio/Barista&quot;&gt;https://github.com/Kaio/Barista&lt;/a&gt;.</string>
+      <string>Pair your Wii U GamePad in &lt;a href=&quot;https://github.com/ProjectBarista/Barista&quot;&gt;Barista&lt;/a&gt; and enable Screen + controller. Romano connects through libbarista on Windows and Linux.</string>
      </property>
      <property name="wordWrap">
       <bool>true</bool>

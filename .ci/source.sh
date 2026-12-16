@@ -1,24 +1,34 @@
-#!/bin/bash -ex
+#!/usr/bin/env bash
+set -euo pipefail
 
-GITDATE="`git show -s --date=short --format='%ad' | sed 's/-//g'`"
-GITREV="`git show -s --format='%h'`"
-REV_NAME="azahar-unified-source-${GITDATE}-${GITREV}"
-
-if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-    REV_NAME="azahar-unified-source-$GITHUB_REF_NAME"
+commit=$(git rev-parse HEAD)
+version="$(git show -s --date=format:%Y%m%d --format=%ad HEAD)-$(git rev-parse --short HEAD)"
+tag=$(git describe --tags HEAD 2>/dev/null || echo unknown)
+if [[ ${GITHUB_REF_TYPE:-} == tag ]]; then
+    tag=$GITHUB_REF_NAME
+    version=${tag//\//-}
 fi
+export prefix="romano-unified-source-$version"
+mkdir -p artifacts
+export work
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
 
-COMPAT_LIST='dist/compatibility_list/compatibility_list.json'
+# Archive the exact gitlinks. Never silently ship an incomplete source tree.
+git submodule status --recursive > "$work/submodules"
+if grep -E '^[-+U]' "$work/submodules"; then
+    echo 'Source archive requires a recursive checkout at its pinned revisions.' >&2
+    exit 1
+fi
+git archive --prefix="$prefix/" --output="$work/source.tar" "$commit"
+git submodule foreach --quiet --recursive '
+    git archive --prefix="$prefix/$displaypath/" --output="$work/dependency.tar" "$sha1" &&
+    tar --concatenate --file="$work/source.tar" "$work/dependency.tar"
+'
 
-mkdir artifacts
-
-pip3 install git-archive-all
-touch "${COMPAT_LIST}"
-git describe --abbrev=0 --always HEAD > GIT-COMMIT
-git describe --tags HEAD > GIT-TAG || echo 'unknown' > GIT-TAG
-git archive-all --include "${COMPAT_LIST}" --include GIT-COMMIT --include GIT-TAG --force-submodules artifacts/"${REV_NAME}.tar"
-
-cd artifacts/
-xz -T0 -9 "${REV_NAME}.tar"
-sha256sum "${REV_NAME}.tar.xz" > "${REV_NAME}.tar.xz.sha256sum"
-cd ..
+mkdir "$work/$prefix"
+printf '%s\n' "$commit" > "$work/$prefix/GIT-COMMIT"
+printf '%s\n' "$tag" > "$work/$prefix/GIT-TAG"
+tar --append --file="$work/source.tar" --directory="$work" "$prefix/GIT-COMMIT" "$prefix/GIT-TAG"
+xz -T0 -c "$work/source.tar" > "artifacts/$prefix.tar.xz"
+(cd artifacts && sha256sum "$prefix.tar.xz" > "$prefix.tar.xz.sha256sum")

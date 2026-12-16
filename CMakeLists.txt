@@ -627,6 +627,21 @@ if (USE_SYSTEM_FAAD)
     pkg_check_modules(libfaad_PKGCONFIG IMPORTED_TARGET faad2 REQUIRED)
 endif()
 
+# Keep the optional Linux server and SDK examples out of the emulator.
+set(BARISTA_DESKTOP OFF)
+if(ENABLE_QT AND NOT ENABLE_LIBRETRO AND (WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
+    set(BARISTA_DESKTOP ON)
+endif()
+cmake_dependent_option(ENABLE_BARISTA "Use a Wii U GamePad through libbarista" ON "BARISTA_DESKTOP" OFF)
+if(ENABLE_BARISTA)
+    function(add_barista_client)
+        set(BUILD_SHARED_LIBS OFF)
+        set(BARISTA_BUILD_ENGINE OFF)
+        add_subdirectory(externals/libbarista EXCLUDE_FROM_ALL)
+    endfunction()
+    add_barista_client()
+endif()
+
 add_subdirectory(src)
 
 set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT citra_meta)
@@ -651,15 +666,21 @@ endif()
 # http://standards.freedesktop.org/icon-theme-spec/icon-theme-spec-latest.html
 # http://standards.freedesktop.org/shared-mime-info-spec/shared-mime-info-spec-latest.html
 if(ENABLE_QT AND UNIX AND NOT APPLE)
-    install(FILES "${PROJECT_SOURCE_DIR}/dist/azahar.desktop"
+    install(FILES "${PROJECT_SOURCE_DIR}/LICENSE.txt"
+            DESTINATION "${CMAKE_INSTALL_PREFIX}/share/licenses/romano")
+    if(ENABLE_BARISTA)
+        install(FILES externals/libbarista/LICENSE externals/libbarista/NOTICE.md
+                DESTINATION "${CMAKE_INSTALL_PREFIX}/share/licenses/romano/libbarista")
+    endif()
+    install(FILES "${PROJECT_SOURCE_DIR}/dist/romano.desktop"
             DESTINATION "${CMAKE_INSTALL_PREFIX}/share/applications"
-            RENAME "org.azahar_emu.Azahar.desktop")
-    install(FILES "${PROJECT_SOURCE_DIR}/dist/azahar.svg"
+            RENAME "io.github.ProjectBarista.Romano.desktop")
+    install(FILES "${PROJECT_SOURCE_DIR}/dist/romano.svg"
             DESTINATION "${CMAKE_INSTALL_PREFIX}/share/icons/hicolor/scalable/apps"
-            RENAME "org.azahar_emu.Azahar.svg")
-    install(FILES "${PROJECT_SOURCE_DIR}/dist/azahar.png"
+            RENAME "io.github.ProjectBarista.Romano.svg")
+    install(FILES "${PROJECT_SOURCE_DIR}/dist/romano.png"
             DESTINATION "${CMAKE_INSTALL_PREFIX}/share/icons/hicolor/512x512/apps"
-            RENAME "org.azahar_emu.Azahar.png")
-    install(FILES "${PROJECT_SOURCE_DIR}/dist/org.azahar_emu.Azahar.xml"
+            RENAME "io.github.ProjectBarista.Romano.png")
+    install(FILES "${PROJECT_SOURCE_DIR}/dist/io.github.ProjectBarista.Romano.xml"
             DESTINATION "${CMAKE_INSTALL_PREFIX}/share/mime/packages")
 endif()

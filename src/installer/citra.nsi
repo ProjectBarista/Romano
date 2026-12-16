@@ -23,16 +23,16 @@
 
 ManifestDPIAware true
 
-!define PRODUCT_NAME "Azahar"
-!define PRODUCT_PUBLISHER "Azahar Emulator Developers"
-!define PRODUCT_WEB_SITE "https://azahar-emu.org/"
+!define PRODUCT_NAME "Romano"
+!define PRODUCT_PUBLISHER "ProjectBarista"
+!define PRODUCT_WEB_SITE "https://github.com/ProjectBarista/Romano"
 !define PRODUCT_DIR_REGKEY "Software\Microsoft\Windows\CurrentVersion\App Paths\${PRODUCT_NAME}.exe"
 !define PRODUCT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCT_NAME}"
 
 !define BINARY_SOURCE_DIR "..\..\build\bundle"
 
 Name "${PRODUCT_NAME}"
-OutFile "azahar-windows-${PRODUCT_VARIANT}-${PRODUCT_VERSION}-installer.exe"
+OutFile "romano-windows-${PRODUCT_VARIANT}-${PRODUCT_VERSION}-installer.exe"
 SetCompressor /SOLID lzma
 ShowInstDetails show
 ShowUnInstDetails show
@@ -52,7 +52,7 @@ ShowUnInstDetails show
 !include "nsDialogs.nsh"
 
 ; MUI Settings
-!define MUI_ICON "../../dist/azahar.ico"
+!define MUI_ICON "../../dist/romano.ico"
 !define MUI_UNICON "${NSISDIR}\Contrib\Graphics\Icons\modern-uninstall.ico"
 
 ; License page
@@ -66,7 +66,7 @@ Page custom desktopShortcutPageCreate desktopShortcutPageLeave
 ; Instfiles page
 !insertmacro MUI_PAGE_INSTFILES
 ; Finish page
-!define MUI_FINISHPAGE_RUN "$INSTDIR\azahar.exe"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\romano.exe"
 !insertmacro MUI_PAGE_FINISH
 
 ; Uninstaller pages
@@ -155,7 +155,15 @@ Function desktopShortcutPageLeave
 FunctionEnd
 
 Section "Base"
-  ExecWait '"$INSTDIR\uninst.exe" /S _?=$INSTDIR'
+  ; Never run the uninstaller for Azahar or another app in a user-selected directory.
+  ${If} ${FileExists} "$INSTDIR\azahar.exe"
+    MessageBox MB_OK|MB_ICONSTOP "Choose a separate folder for Romano to keep your Azahar installation intact."
+    Abort
+  ${EndIf}
+  ${If} ${FileExists} "$INSTDIR\romano.exe"
+  ${AndIf} ${FileExists} "$INSTDIR\uninstall-romano.exe"
+    ExecWait '"$INSTDIR\uninstall-romano.exe" /S /$MultiUser.InstallMode _?=$INSTDIR'
+  ${EndIf}
 
   SectionIn RO
 
@@ -167,23 +175,23 @@ Section "Base"
   !insertmacro UPDATE_DISPLAYNAME
 
   ; Create start menu and desktop shortcuts
-  CreateShortCut "$SMPROGRAMS\$DisplayName.lnk" "$INSTDIR\azahar.exe"
+  CreateShortCut "$SMPROGRAMS\$DisplayName.lnk" "$INSTDIR\romano.exe"
   ${If} $DesktopShortcut == 1
-    CreateShortCut "$DESKTOP\$DisplayName.lnk" "$INSTDIR\azahar.exe"
+    CreateShortCut "$DESKTOP\$DisplayName.lnk" "$INSTDIR\romano.exe"
   ${EndIf}
 SectionEnd
 
 !include "FileFunc.nsh"
 
 Section -Post
-  WriteUninstaller "$INSTDIR\uninst.exe"
+  WriteUninstaller "$INSTDIR\uninstall-romano.exe"
 
-  WriteRegStr SHCTX "${PRODUCT_DIR_REGKEY}" "" "$INSTDIR\azahar.exe"
+  WriteRegStr SHCTX "${PRODUCT_DIR_REGKEY}" "" "$INSTDIR\romano.exe"
 
   ; Write metadata for add/remove programs applet
   WriteRegStr SHCTX "${PRODUCT_UNINST_KEY}" "DisplayName" "$DisplayName"
-  WriteRegStr SHCTX "${PRODUCT_UNINST_KEY}" "UninstallString" "$INSTDIR\uninst.exe /$MultiUser.InstallMode"
-  WriteRegStr SHCTX "${PRODUCT_UNINST_KEY}" "DisplayIcon" "$INSTDIR\azahar.exe"
+  WriteRegStr SHCTX "${PRODUCT_UNINST_KEY}" "UninstallString" '"$INSTDIR\uninstall-romano.exe" /$MultiUser.InstallMode'
+  WriteRegStr SHCTX "${PRODUCT_UNINST_KEY}" "DisplayIcon" "$INSTDIR\romano.exe"
   WriteRegStr SHCTX "${PRODUCT_UNINST_KEY}" "DisplayVersion" "${PRODUCT_VERSION}"
   WriteRegStr SHCTX "${PRODUCT_UNINST_KEY}" "URLInfoAbout" "${PRODUCT_WEB_SITE}"
   WriteRegStr SHCTX "${PRODUCT_UNINST_KEY}" "Publisher" "${PRODUCT_PUBLISHER}"
@@ -191,7 +199,7 @@ Section -Post
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
   IntFmt $0 "0x%08X" $0
   WriteRegDWORD SHCTX "${PRODUCT_UNINST_KEY}" "EstimatedSize" "$0"
-  WriteRegStr SHCTX "${PRODUCT_UNINST_KEY}" "Comments" "3DS emulator based on Citra"
+  WriteRegStr SHCTX "${PRODUCT_UNINST_KEY}" "Comments" "3DS emulator based on Azahar and Citra"
 SectionEnd
 
 Section Uninstall
@@ -202,15 +210,13 @@ Section Uninstall
 
   ; Be a bit careful to not delete files a user may have put into the install directory.
   Delete "$INSTDIR\*.dll"
-  Delete "$INSTDIR\azahar.exe"
-  Delete "$INSTDIR\azahar-room.exe"
+  Delete "$INSTDIR\romano.exe"
+  Delete "$INSTDIR\romano-room.exe"
   Delete "$INSTDIR\qt.conf"
-  Delete "$INSTDIR\uninst.exe"
+  Delete "$INSTDIR\uninstall-romano.exe"
   RMDir /r "$INSTDIR\plugins"
   RMDir /r "$INSTDIR\scripting"
   RMDir "$INSTDIR"
-
-  DeleteRegKey HKCU "Software\Classes\discord-1345366770436800533"
 
   DeleteRegKey SHCTX "${PRODUCT_UNINST_KEY}"
   DeleteRegKey SHCTX "${PRODUCT_DIR_REGKEY}"

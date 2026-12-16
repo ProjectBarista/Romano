@@ -9,14 +9,4 @@
 class UserDataMigrator {
 public:
     UserDataMigrator(QMainWindow* main_window);
-
-private:
-    enum class LegacyEmu {
-        Citra,
-        Lime3DS,
-    };
-
-    void ShowMigrationPrompt(QMainWindow* main_window);
-    void ShowMigrationCancelledMessage(QMainWindow* main_window);
-    void MigrateUserData(QMainWindow* main_window, const LegacyEmu selected_legacy_emu);
 };

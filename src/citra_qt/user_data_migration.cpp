@@ -5,7 +5,6 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QString>
-#include <QTranslator>
 #include "citra_qt/util/util.h"
 #include "common/file_util.h"
 #include "user_data_migration.h"
@@ -16,129 +15,68 @@
 namespace fs = std::filesystem;
 
 UserDataMigrator::UserDataMigrator(QMainWindow* main_window) {
-    // NOTE: Logging is not initialized yet, do not produce logs here.
-
-    // Check migration if user directory does not exist
-    if (!fs::is_directory(PathFromUTF8(FileUtil::GetUserPath(FileUtil::UserPath::UserDir)))) {
-        ShowMigrationPrompt(main_window);
-    }
-}
-
-void UserDataMigrator::ShowMigrationPrompt(QMainWindow* main_window) {
-    namespace fs = std::filesystem;
-
-    const QString migration_prompt_message =
-        main_window->tr("Would you like to migrate your data for use in Azahar?\n"
-                        "(This may take a while; The old data will not be deleted)");
-    const bool citra_dir_found = fs::is_directory(
-        PathFromUTF8(FileUtil::GetUserPath(FileUtil::UserPath::LegacyCitraUserDir)));
-    const bool lime3ds_dir_found = fs::is_directory(
-        PathFromUTF8(FileUtil::GetUserPath(FileUtil::UserPath::LegacyLime3DSUserDir)));
-
-    if (citra_dir_found && lime3ds_dir_found) {
-        QMessageBox migration_prompt;
-        migration_prompt.setWindowTitle(main_window->tr("Migration"));
-        migration_prompt.setText(
-            main_window->tr("Azahar has detected user data for Citra and Lime3DS.\n\n") +
-            migration_prompt_message);
-        migration_prompt.setIcon(QMessageBox::Information);
-
-        const QAbstractButton* lime3dsButton = migration_prompt.addButton(
-            main_window->tr("Migrate from Lime3DS"), QMessageBox::YesRole);
-        const QAbstractButton* citraButton =
-            migration_prompt.addButton(main_window->tr("Migrate from Citra"), QMessageBox::YesRole);
-        migration_prompt.addButton(QMessageBox::No);
-
-        migration_prompt.exec();
-
-        if (citraButton == migration_prompt.clickedButton()) {
-            MigrateUserData(main_window, LegacyEmu::Citra);
-        }
-        if (lime3dsButton == migration_prompt.clickedButton()) {
-            MigrateUserData(main_window, LegacyEmu::Lime3DS);
-        }
-
+    // Paths are initialized before logging and before Qt opens the configuration file.
+    using FileUtil::UserPath;
+    const auto path = [](UserPath key) { return PathFromUTF8(FileUtil::GetUserPath(key)); };
+    if (fs::is_directory(path(UserPath::UserDir))) {
         return;
     }
 
-    else if (citra_dir_found) {
-        if (QMessageBox::information(
-                main_window, main_window->tr("Migration"),
-                main_window->tr("Azahar has detected user data for Citra.\n\n") +
-                    migration_prompt_message,
-                QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) == QMessageBox::Yes) {
-            MigrateUserData(main_window, LegacyEmu::Citra);
-            return;
+    // Only offer profiles that exist. An existing portable user/ directory always wins.
+    struct Profile {
+        QString name;
+        UserPath data;
+        UserPath config;
+        const QAbstractButton* button = nullptr;
+    };
+    Profile profiles[] = {
+        {QStringLiteral("Azahar"), UserPath::LegacyAzaharUserDir, UserPath::LegacyAzaharConfigDir},
+        {QStringLiteral("Lime3DS"), UserPath::LegacyLime3DSUserDir, UserPath::LegacyLime3DSConfigDir},
+        {QStringLiteral("Citra"), UserPath::LegacyCitraUserDir, UserPath::LegacyCitraConfigDir},
+    };
+
+    QMessageBox prompt(main_window);
+    prompt.setWindowTitle(main_window->tr("Import a profile"));
+    prompt.setIcon(QMessageBox::Question);
+    prompt.setText(main_window->tr(
+        "Copy saves, installed applications and settings into Romano? This may take a while. "
+        "Your original profile will stay in place."));
+    for (auto& profile : profiles) {
+        if (fs::is_directory(path(profile.data))) {
+            profile.button = prompt.addButton(profile.name, QMessageBox::YesRole);
         }
     }
-
-    else if (lime3ds_dir_found) {
-        if (QMessageBox::information(
-                main_window, main_window->tr("Migration"),
-                main_window->tr("Azahar has detected user data for Lime3DS.\n\n") +
-                    migration_prompt_message,
-                QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) == QMessageBox::Yes) {
-            MigrateUserData(main_window, LegacyEmu::Lime3DS);
-            return;
-        }
-    }
-
-    else { // Neither Citra or Lime3DS data was found; Do nothing
+    if (prompt.buttons().isEmpty()) {
         return;
     }
+    prompt.setDefaultButton(
+        prompt.addButton(main_window->tr("Start fresh"), QMessageBox::RejectRole));
+    prompt.exec();
 
-    // If we're here, the user chose not to migrate
-    ShowMigrationCancelledMessage(main_window);
-}
-
-void UserDataMigrator::ShowMigrationCancelledMessage(QMainWindow* main_window) {
-    QMessageBox::information(
-        main_window, main_window->tr("Migration"),
-        main_window
-            ->tr("You can manually re-trigger this prompt by deleting the "
-                 "new user data directory:\n"
-                 "%1")
-            .arg(QString::fromStdString(FileUtil::GetUserPath(FileUtil::UserPath::UserDir))),
-        QMessageBox::Ok);
-}
-
-void UserDataMigrator::MigrateUserData(QMainWindow* main_window,
-                                       const LegacyEmu selected_legacy_emu) {
-    namespace fs = std::filesystem;
-    const auto copy_options = fs::copy_options::update_existing | fs::copy_options::recursive;
-
-    std::string legacy_user_dir;
-    std::string legacy_config_dir;
-    std::string legacy_cache_dir;
-    if (LegacyEmu::Citra == selected_legacy_emu) {
-        legacy_user_dir = FileUtil::GetUserPath(FileUtil::UserPath::LegacyCitraUserDir);
-        legacy_config_dir = FileUtil::GetUserPath(FileUtil::UserPath::LegacyCitraConfigDir);
-        legacy_cache_dir = FileUtil::GetUserPath(FileUtil::UserPath::LegacyCitraCacheDir);
-    } else if (LegacyEmu::Lime3DS == selected_legacy_emu) {
-        legacy_user_dir = FileUtil::GetUserPath(FileUtil::UserPath::LegacyLime3DSUserDir);
-        legacy_config_dir = FileUtil::GetUserPath(FileUtil::UserPath::LegacyLime3DSConfigDir);
-        legacy_cache_dir = FileUtil::GetUserPath(FileUtil::UserPath::LegacyLime3DSCacheDir);
+    for (const auto& profile : profiles) {
+        if (!profile.button || profile.button != prompt.clickedButton()) {
+            continue;
+        }
+        // Windows keeps settings under the user directory. Linux uses a separate XDG path.
+        // Never overwrite a pre-existing Romano configuration or follow directory links.
+        const auto options = fs::copy_options::skip_existing | fs::copy_options::recursive |
+                             fs::copy_options::skip_symlinks;
+        try {
+            fs::copy(path(profile.data), path(UserPath::UserDir), options);
+            if (fs::is_directory(path(profile.config))) {
+                fs::copy(path(profile.config), path(UserPath::ConfigDir), options);
+            }
+            QMessageBox::information(
+                main_window, main_window->tr("Import complete"),
+                main_window->tr("Romano copied your %1 profile. Your original files are unchanged.")
+                    .arg(profile.name));
+        } catch (const fs::filesystem_error& error) {
+            QMessageBox::warning(
+                main_window, main_window->tr("Incomplete import"),
+                main_window->tr("Romano could not copy all files from %1. Your original files are "
+                                "unchanged.\n\n%2")
+                    .arg(profile.name, QString::fromLocal8Bit(error.what())));
+        }
+        break;
     }
-
-    fs::copy(PathFromUTF8(legacy_user_dir),
-             PathFromUTF8(FileUtil::GetUserPath(FileUtil::UserPath::UserDir)), copy_options);
-
-    if (fs::is_directory(PathFromUTF8(legacy_config_dir))) {
-        fs::copy(PathFromUTF8(legacy_config_dir),
-                 PathFromUTF8(FileUtil::GetUserPath(FileUtil::UserPath::ConfigDir)), copy_options);
-    }
-    if (fs::is_directory(PathFromUTF8(legacy_cache_dir))) {
-        fs::copy(PathFromUTF8(legacy_cache_dir),
-                 PathFromUTF8(FileUtil::GetUserPath(FileUtil::UserPath::CacheDir)), copy_options);
-    }
-
-    QMessageBox::information(
-        main_window, main_window->tr("Migration"),
-        main_window
-            ->tr("Data was migrated successfully.\n\n"
-                 "If you wish to clean up the files which were left in the old "
-                 "data location, you can do so by deleting the following directory:\n"
-                 "%1")
-            .arg(QString::fromStdString(legacy_user_dir)),
-        QMessageBox::Ok);
 }

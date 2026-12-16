@@ -111,8 +111,6 @@ add_library(citra_core STATIC EXCLUDE_FROM_ALL
     frontend/applets/mii_selector.h
     frontend/applets/swkbd.cpp
     frontend/applets/swkbd.h
-    frontend/barista/barista_app_hook.cpp
-    frontend/barista/barista_app_hook.h
     frontend/camera/blank_camera.cpp
     frontend/camera/blank_camera.h
     frontend/camera/factory.cpp
@@ -512,6 +510,15 @@ if(ENABLE_FFMPEG)
 endif()
 
 create_target_directory_groups(citra_core)
+
+if (ENABLE_BARISTA)
+    target_sources(citra_core PRIVATE
+        frontend/barista/gamepad.cpp
+        frontend/barista/gamepad.h
+        frontend/barista/media.h
+    )
+    target_link_libraries(citra_core PRIVATE Barista::barista)
+endif()
 
 target_link_libraries(citra_core PUBLIC citra_common PRIVATE audio_core network video_core input_common)
 target_link_libraries(citra_core PRIVATE Boost::boost Boost::serialization Boost::iostreams httplib)
