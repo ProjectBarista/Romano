@@ -6,15 +6,23 @@ package org.citra.citra_emu.utils
 
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.citra.citra_emu.R
 import org.citra.citra_emu.fragments.CitraDirectoryDialogFragment
 import org.citra.citra_emu.fragments.CopyDirProgressDialogFragment
+import org.citra.citra_emu.fragments.SelectUserDirectoryDialogFragment
 import org.citra.citra_emu.model.SetupCallback
 import org.citra.citra_emu.viewmodel.HomeViewModel
 
 /**
- * Citra directory initialization ui flow controller.
+ * User directory selection and initialization.
  */
 class CitraDirectoryHelper(
     private val fragmentActivity: FragmentActivity,
@@ -25,12 +33,57 @@ class CitraDirectoryHelper(
         callback: SetupCallback? = null,
         buttonState: () -> Unit
     ) {
+        fragmentActivity.lifecycleScope.launch {
+            val safe = withContext(Dispatchers.IO) { isRomanoDirectory(result) }
+            if (fragmentActivity.supportFragmentManager.isStateSaved) return@launch
+            if (!safe) {
+                SelectUserDirectoryDialogFragment.newInstance(
+                    fragmentActivity,
+                    R.string.invalid_selection,
+                    R.string.romano_profile_required
+                ).show(
+                    fragmentActivity.supportFragmentManager,
+                    SelectUserDirectoryDialogFragment.TAG
+                )
+                return@launch
+            }
+
+            confirmDirectory(result, callback, buttonState)
+        }
+    }
+
+    // Native initialization writes logs and settings immediately. Inspect the selected tree
+    // before persisting its URI, copying data, or allowing the native core to open it.
+    private fun isRomanoDirectory(uri: Uri): Boolean {
+        if (uri == PermissionsHandler.citraDirectory) return true
+
+        return try {
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(
+                uri,
+                DocumentsContract.getTreeDocumentId(uri)
+            )
+            val columns = arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val resolver = fragmentActivity.contentResolver
+            val empty = resolver.query(children, columns, null, null, null)?.use {
+                !it.moveToFirst()
+            } ?: return false
+            if (empty) return true
+
+            val logs = DocumentFile.fromTreeUri(fragmentActivity, uri)?.findFile("log")
+                ?: return false
+            logs.findFile("romano_log.txt") != null || logs.findFile("romano_log.old.txt") != null
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun confirmDirectory(result: Uri, callback: SetupCallback?, buttonState: () -> Unit) {
         val citraDirectoryDialog = CitraDirectoryDialogFragment.newInstance(
             fragmentActivity,
             result.toString(),
             CitraDirectoryDialogFragment.Listener { moveData: Boolean, path: Uri ->
                 val previous = PermissionsHandler.citraDirectory
-                // Do noting if user select the previous path.
+                // Re-selecting the existing directory requires no copying.
                 if (path == previous && !lostPermission) {
                     return@Listener
                 }

@@ -46,7 +46,6 @@ import org.citra.citra_emu.fragments.MessageDialogFragment
 import org.citra.citra_emu.model.Game
 import org.citra.citra_emu.ui.main.MainActivity
 import org.citra.citra_emu.utils.BuildUtil
-import org.citra.citra_emu.utils.CitraDirectoryUtils
 import org.citra.citra_emu.utils.DirectoryInitialization
 import org.citra.citra_emu.utils.EmulationLifecycleUtil
 import org.citra.citra_emu.utils.EmulationMenuSettings
@@ -88,8 +87,6 @@ class EmulationActivity : AppCompatActivity() {
 
     private fun ensureUserDirectoryReady(): Boolean {
         if (DirectoryInitialization.areCitraDirectoriesReady()) return true
-        CitraDirectoryUtils.attemptAutomaticUpdateDirectory() // Lime3DS -> Azahar
-        if (CitraDirectoryUtils.needToUpdateManually()) return false
         if (!PermissionsHandler.hasWriteAccess(applicationContext)) return false
         return DirectoryInitialization.start() ==
             DirectoryInitialization.DirectoryInitializationState.CITRA_DIRECTORIES_INITIALIZED

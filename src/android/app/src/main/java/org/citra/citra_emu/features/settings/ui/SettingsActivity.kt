@@ -225,7 +225,7 @@ class SettingsActivity :
 
             // Set default values for system config file
             SystemSaveGame.apply {
-                setUsername("AZAHAR")
+                setUsername("ROMANO")
                 setBirthday(11, 7)
                 setSystemLanguage(1)
                 setSoundOutputMode(1)

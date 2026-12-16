@@ -181,7 +181,8 @@ jobs:
           # =====================================================
           .\bootstrap-vcpkg.bat -disableMetrics
       - name: Restore vcpkg binary packages
-        uses: actions/cache@v5
+        id: vcpkg-cache
+        uses: actions/cache/restore@v5
         with:
           path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
           key: romano-vcpkg-x64-5087d22-dav1d-74f5ea4-${{ hashFiles('.github/workflows/build.yml') }}
@@ -192,6 +193,12 @@ jobs:
       - name: Build FFmpeg (MSVC)
         run: vcpkg install
           ffmpeg[avcodec,avfilter,avformat,swresample,aom,dav1d,mp3lame,opus,snappy,soxr,theora,vorbis,vpx,vulkan,x264,x265]:x64-windows-release
+      - name: Save FFmpeg packages before compiling Romano
+        if: steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
       - name: Install vulkan-sdk (MSVC)
         run: |
           wget https://sdk.lunarg.com/sdk/download/1.4.304.1/windows/VulkanSDK-1.4.304.1-Installer.exe -O D:/a/_temp/vulkan.exe
@@ -237,89 +244,6 @@ jobs:
             artifacts/*.zip
             artifacts/*.exe
           sbom-path: artifacts/windows-msvc.spdx.json
-
-  android:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        target: ["vanilla", "googleplay"]
-    env:
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_COMPILERCHECK: content
-      CCACHE_SLOPPINESS: time_macros
-      CACHE_ENABLED: ${{ github.ref_type != 'tag' }}
-      OS: android
-      TARGET: ${{ matrix.target }}
-      SHOULD_RUN: ${{ (matrix.target == 'vanilla' || github.ref_type == 'tag') }}
-    steps:
-      - uses: actions/checkout@v6
-        if: ${{ env.SHOULD_RUN == 'true' }}
-        with:
-          submodules: recursive
-      - name: Set up cache
-        if: ${{ env.CACHE_ENABLED == 'true' && env.SHOULD_RUN == 'true' }}
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-            ${{ env.CCACHE_DIR }}
-          key: ${{ runner.os }}-${{ env.OS }}-${{ matrix.target }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-${{ env.OS }}-${{ matrix.target }}-
-      - name: Set tag name
-        if: ${{ env.SHOULD_RUN == 'true' }}
-        run: |
-          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-              echo "GIT_TAG_NAME=$GITHUB_REF_NAME" >> $GITHUB_ENV
-          fi
-          echo $GIT_TAG_NAME
-      - name: Install tools
-        if: ${{ env.SHOULD_RUN == 'true' }}
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install ccache apksigner -y
-      - name: Update Android SDK CMake version
-        if: ${{ env.SHOULD_RUN == 'true' }}
-        run: |
-          echo "y" | ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager "cmake;3.30.3"
-      - name: Build
-        if: ${{ env.SHOULD_RUN == 'true' }}
-        run: JAVA_HOME=$JAVA_HOME_17_X64 ./.ci/android.sh
-        env:
-          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
-      - name: Pack
-        if: ${{ env.SHOULD_RUN == 'true' }}
-        run: ../../../.ci/pack.sh
-        working-directory: src/android/app
-        env:
-          UNPACKED: 1
-      - name: Generate SBOM
-        if: ${{ github.ref_type == 'tag' }}
-        uses: anchore/sbom-action@v0
-        with:
-          path: src/android
-          format: spdx-json
-          output-file: src/android/app/artifacts/android-${{ matrix.target }}.spdx.json
-          upload-artifact: false
-      - name: Upload
-        if: ${{ env.SHOULD_RUN == 'true' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ env.OS }}-${{ env.TARGET }}
-          path: src/android/app/artifacts/
-      - name: Attest artifacts
-        if: ${{ github.ref_type == 'tag' }}
-        uses: actions/attest@v4
-        with:
-          subject-path: |
-            src/android/app/artifacts/*.apk
-            src/android/app/artifacts/*.aab
-          sbom-path: src/android/app/artifacts/android-${{ matrix.target }}.spdx.json
 
   docker:
     if: github.event_name == 'workflow_dispatch'

@@ -160,8 +160,7 @@ enum class BooleanSetting(
         SettingKeys.simulate_3ds_gpu_timings(),
         CitraSettings.SECTION_RENDERER,
         false
-    ),
-    CHECK_FOR_UPDATES(SettingKeys.check_for_update_on_start(), CitraSettings.SECTION_MISC, true);
+    );
 
     override fun valueFromString(string: String): Boolean? = when (string.trim().lowercase()) {
         "1", "true" -> true

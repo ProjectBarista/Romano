@@ -34,7 +34,7 @@ class HomeViewModel : ViewModel() {
     private val _userDir = MutableStateFlow(
         Uri.parse(
             PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext)
-                .getString(PermissionsHandler.CITRA_DIRECTORY, "")
+                .getString(PermissionsHandler.ROMANO_DIRECTORY, "")
         ).path ?: ""
     )
 
@@ -81,8 +81,6 @@ class HomeViewModel : ViewModel() {
         set(value) {
             _selectedGamesDirectory.value = value
         }
-
-    var updatePromptShown = false
 
     fun setNavigationVisibility(visible: Boolean, animated: Boolean) {
         if (_navigationVisible.value.first == visible) {

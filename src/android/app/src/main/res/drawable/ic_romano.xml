@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ProjectBarista's Romano mark from dist/romano.svg, fitted to the Android adaptive icon area. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="128"
+    android:viewportHeight="128">
+    <group
+        android:pivotX="64"
+        android:pivotY="64"
+        android:scaleX="0.75"
+        android:scaleY="0.75">
+        <path
+            android:fillColor="#FFF1CE"
+            android:pathData="M26 61V26H78Q102 26 102 46H46V61Z" />
+        <path android:pathData="M26 67H46V102H26ZM51 81H81L99 102H75Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="26"
+                    android:startY="67"
+                    android:endX="93.16"
+                    android:endY="76.8"
+                    android:startColor="#FF9740"
+                    android:endColor="#FF603D"
+                    android:type="linear" />
+            </aapt:attr>
+        </path>
+        <path
+            android:fillColor="#FFC765"
+            android:pathData="M70 53H78L59 75H51ZM83 53H91L72 75H64ZM96 53H104L85 75H77Z" />
+    </group>
+</vector>

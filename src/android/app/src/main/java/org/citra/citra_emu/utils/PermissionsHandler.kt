@@ -16,7 +16,7 @@ import androidx.preference.PreferenceManager
 import org.citra.citra_emu.CitraApplication
 
 object PermissionsHandler {
-    const val CITRA_DIRECTORY = "CITRA_DIRECTORY"
+    const val ROMANO_DIRECTORY = "ROMANO_DIRECTORY"
     val preferences: SharedPreferences =
         PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext)
 
@@ -48,12 +48,12 @@ object PermissionsHandler {
 
     val citraDirectory: Uri
         get() {
-            val directoryString = preferences.getString(CITRA_DIRECTORY, "")
+            val directoryString = preferences.getString(ROMANO_DIRECTORY, "")
             return Uri.parse(directoryString)
         }
 
     fun setCitraDirectory(uriString: String?) =
-        preferences.edit().putString(CITRA_DIRECTORY, uriString).apply()
+        preferences.edit().putString(ROMANO_DIRECTORY, uriString).apply()
 
     fun compatibleSelectDirectory(activityLauncher: ActivityResultLauncher<Uri?>) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

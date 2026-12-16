@@ -34,6 +34,10 @@ ctest --test-dir build -C Release --output-on-failure
 
 Use CMake 3.25 or newer, a C++20 compiler, Qt 6 and the graphics and audio dependencies for your platform. See the [build workflow](.github/workflows/build.yml), [Linux build script](.ci/linux.sh) and [Windows MSVC build script](.ci/win-msvc.sh) for the CI environments. The Windows client needs the Windows SDK with C++/WinRT. If FFmpeg 7 is unavailable, configure with `-DENABLE_FFMPEG=OFF` to omit recording. Use `-DENABLE_BARISTA=OFF` for a build without GamePad support.
 
+## Android
+
+The [Android workflow](https://github.com/ProjectBarista/Romano/actions/workflows/android.yml) checks APKs separately. The standard package is `io.github.projectbarista.romano`. The Play variant adds `.googleplay`. Both can coexist with Azahar. CI uses a development signing key. Android builds leave GamePad support and automatic update checks off.
+
 ## Development and credits
 
 Use `main` for Romano development. The `upstream` branch tracks unmodified Azahar history for comparison and cherry-picking. Please read [Contributing](CONTRIBUTING.md) and the [AI policy](AI-POLICY.md) before submitting changes. Report Romano-specific bugs [here](https://github.com/ProjectBarista/Romano/issues).
