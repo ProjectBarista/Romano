@@ -17,7 +17,6 @@
     <string name="driver_already_installed">ドライバーはもうインストールしています</string>
     <string name="select_games_folder">アプリケーションフォルダを選択</string>
     <string name="about">Azaharについて</string>
-    <string name="citra_description">オープンソースの3DSエミュレータ</string>
     <string name="about_description">ビルドバージョンやクレジットなど</string>
     <string name="games_dir_selected">アプリケーシヨンフォルダが選択</string>
     <string name="install_cia_title">CIAをインストール</string>
@@ -40,11 +39,14 @@
     <string name="welcome">ようこそ！</string>
     <string name="games">アプリケーション</string>
     <string name="filesystem_permission">ファイルシステム</string>
+    <string name="permissions">権限</string>
     <string name="warning_help">ヘルプ</string>
     <string name="warning_skip">スキップ</string>
     <string name="warning_cancel">キャンセル</string>
     <string name="select_citra_user_folder">ユーザーフォルダーを選択</string>
     <string name="set_up_theme_settings">テーマ設定</string>
+    <string name="search_installed">インストール済み</string>
+
     <string name="controller_circlepad">スライドパッド</string>
     <string name="controller_c">Cスティック</string>
     <string name="controller_dpad">十字ボタン</string>
@@ -73,6 +75,8 @@
     <string name="enable_required_online_lle_modules">オンラインに必要なLLEモジュールを有効にする（インストール済みの場合）</string>
     <string name="enable_required_online_lle_modules_desc">eShopやオンラインマルチプレイヤーなどに必要なLLEモジュールを有効にします。</string>
     <string name="profile_settings">プロファイル設定</string>
+    <string name="birthday_month">月</string>
+    <string name="birthday_day">日</string>
     <string name="mac_address">MACアドレス</string>
     <string name="regenerate_mac_address">MACアドレスを再生成</string>
     <string name="regenerate_mac_address_description">これを行うと、今のMACアドレスを新しいもので置き換えます。セットアップツールで実機からMACアドレスを吸い出した場合、これをするのは推奨しません。続行しますか？</string>
@@ -96,10 +100,14 @@
     <string name="internal_resolution_setting_16x">16x ネーティブ (6400x3840)</string>
     <string name="internal_resolution_setting_17x">17x ネーティブ (6800x4080)</string>
     <string name="internal_resolution_setting_18x">18x ネーティブ (7200x4320)</string>
+    <string name="use_shader_jit">シェーダーJIT</string>
     <!-- Audio settings strings -->
     <string name="audio_volume">音量</string>
     <string name="simulate_headphones_plugged">ヘッドホンの接続をシミュレートする</string>
+    <!-- Debug settings strings -->
+    <string name="cpu_jit">CPU JITを有効化</string>
     <string name="instant_debug_log_description">デバッグログを即座にファイルに書き込みます。Azaharがクラッシュしてログが途切れるときに有効にしてください。</string>
+    <string name="shader_jit">シェーダーJITを有効化</string>
     <!-- Layout settings strings -->
     <string name="layout_screen_orientation">画面の向き</string>
     <string name="layout_screen_orientation_auto_sensor">自動回転</string>
@@ -120,6 +128,7 @@
     <string name="off">オフ</string>
     <string name="install">インストール</string>
     <string name="delete">削除</string>
+    <string name="cancelling">キャンセル中…</string>
     <string name="loader_error_encrypted">ROMは暗号化されている</string>
     <string name="loader_error_file_not_found">ROMファイルがありません</string>
     <string name="core_error_loader_encrypted">暗号化されたファイル</string>
@@ -128,11 +137,11 @@
     <string name="core_error_savestate">ステートセーブのエラー</string>
     <string name="core_error_savestate_build_mismatch">セーブステート・バージョンのミスマッチ</string>
     <string name="core_error_unknown">不明なエラー</string>
-
     <string name="emulation_save_state">ステートセーブする</string>
     <string name="emulation_load_state">ステートロードする</string>
     <string name="emulation_aspect_ratio">アスペクト比</string>
     <string name="emulation_screen_layout_largescreen">大画面</string>
+    <string name="emulation_screen_layout_single">シングル画面</string>
     <string name="emulation_screen_layout_hybrid">ハイブリッド画面</string>
     <string name="emulation_top_screen">上画面</string>
     <string name="emulation_bottom_screen">下画面</string>
@@ -251,6 +260,11 @@
     <string name="guernsey">ガーンジー</string>
     <string name="isle_of_man">マン島</string>
     <string name="jersey">ジャージー</string>
+    <string name="china">中国</string>
+    <!-- Regions (Japan, Australia, China and Taiwan are above) -->
+    <string name="north_america">北米</string>
+    <string name="europe">ヨーロッパ</string>
+    <string name="korea">韓国</string>
     <!-- Months -->
     <string name="january">1月</string>
     <string name="february">2月</string>
@@ -285,4 +299,5 @@
     <string name="multiplayer_room_moderator">ルームのモデレーター</string>
     <string name="multiplayer_room_name">ルーム名</string>
     <string name="update_available"> アップデートがあります</string>
+    <string name="update_check_channel">アップデートチャネル</string>
     </resources>
